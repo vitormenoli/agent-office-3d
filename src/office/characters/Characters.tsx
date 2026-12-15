@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { currentFloor, onFloor } from '../../state/floors.ts';
 import { matchesFilters, useOfficeStore } from '../../state/store.ts';
 import { animationsOn, animSpeed, useScene } from '../runtime.ts';
 import { Character } from './Character.tsx';
@@ -27,7 +28,13 @@ export function Characters() {
     };
   }, [crowd]);
 
-  const visible = useMemo(() => Object.values(agents).filter((a) => variant === 'preview' || matchesFilters(a, filters)), [agents, filters, variant]);
+  const floors = useOfficeStore((s) => s.connection.floors);
+  const chosenFloor = useOfficeStore((s) => s.floor);
+  const floor = currentFloor(floors, chosenFloor);
+  const visible = useMemo(
+    () => Object.values(agents).filter((a) => variant === 'preview' || (onFloor(a, floor) && matchesFilters(a, filters))),
+    [agents, filters, floor, variant],
+  );
 
   useEffect(() => {
     const keys = new Set(visible.map((a) => a.key));

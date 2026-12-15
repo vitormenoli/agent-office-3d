@@ -13,6 +13,7 @@ import { CameraControls } from './CameraControls.tsx';
 import { ChatPanel } from './ChatPanel.tsx';
 import { DetailPanel } from './DetailPanel.tsx';
 import { EnterOfficeButton, FirstPersonHud } from './FirstPersonHud.tsx';
+import { FloorBar } from './FloorBar.tsx';
 import { useFullscreen, useMediaQuery, useStaleLive } from './hooks.ts';
 import { IconArrowUpRight } from './icons.tsx';
 import { OfflineOverlay } from './OfflineOverlay.tsx';
@@ -102,6 +103,8 @@ export default function OfficeApp({ mode }: { mode: DataMode }) {
 
         <main className="relative min-w-0 flex-1 overflow-hidden" aria-label={t('app.office.label')}>
           <OfficeCanvas variant="app" className="absolute inset-0 h-full w-full" />
+          {/* walking or looking through an agent: the first-person hint takes the top */}
+          {overview && <FloorBar />}
 
           {mode === 'demo' && (
             <span

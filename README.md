@@ -219,7 +219,7 @@ See [docs/privacy.md](docs/privacy.md) and [SECURITY.md](SECURITY.md).
 ## Configuration
 
 `~/.agent-office-3d/config.json` (setup writes `version`, `host`, `port` and `token`; add
-`shareFileNames` and `chat` yourself to opt in):
+`shareFileNames`, `chat` and `companies` yourself to opt in):
 
 ```json
 {
@@ -237,6 +237,31 @@ one). See [docs/agent-chat.md](docs/agent-chat.md) for exactly what runs and the
 
 `shareFileNames: true` (opt-in) also sends the **base name** of files touched by `Read`, `Edit`,
 `MultiEdit`, `Write` and `NotebookEdit` (e.g. `app.ts`, never the folder).
+
+### Floors by folder (optional)
+
+Running sessions for several companies or clients? Give each one a floor. Add a `companies` list,
+with the folder(s) that hold each company's projects:
+
+```json
+{
+  "companies": [
+    { "name": "Acme", "path": "~/work/acme" },
+    { "name": "Beta Corp", "paths": ["/Volumes/SSD/beta", "~/clients/beta"] }
+  ]
+}
+```
+
+A session lands on the floor whose folder holds its working directory (the most specific folder
+wins); sessions in no listed folder go to **Other**. Each floor is a full office with its own
+desks, and subagents sit on their parent's floor. A bar over the office switches floors and shows
+how many agents each one has, with a badge when someone there is waiting for you; picking an agent
+in the sidebar takes you to its floor.
+
+Folders must be absolute (`~/` is your home folder). They are matched by the service against the
+working directory the hook already sends; only the company **names** reach the browser. Entries the
+service cannot use are skipped with a warning at startup. Without `companies`, the office works
+exactly as before. Restart the service after editing the list.
 
 | Environment variable | Effect |
 | --- | --- |

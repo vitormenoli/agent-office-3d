@@ -64,12 +64,13 @@ function agent(key: string, over: Partial<AgentSnapshot> = {}): AgentSnapshot {
   };
 }
 
-function hello(agents: AgentSnapshot[]): ServerMessage {
+function hello(agents: AgentSnapshot[], floors: string[] = []): ServerMessage {
   return {
     type: 'hello',
     protocol: 1,
     serverVersion: '0.1.0',
     providers: ['claude-code'],
+    floors,
     snapshot: { agents, activity: [], serverTime: Date.now() },
   };
 }
@@ -141,6 +142,35 @@ describe('LiveConnection', () => {
     ws.serverSend(JSON.stringify({ type: 'agent.remove' }));
     expect(Object.keys(useOfficeStore.getState().agents)).toEqual(['claude-code:s1']);
     conn.stop();
+  });
+
+  it('keeps the floors from hello and the floor of each agent', () => {
+    const conn = makeConn();
+    conn.start();
+    const ws = MockSocket.last();
+    ws.serverOpen();
+    ws.serverSend(hello([agent('claude-code:s1', { company: 'Acme' })], ['Acme', 'Beta']));
+    const s = useOfficeStore.getState();
+    expect(s.connection.floors).toEqual(['Acme', 'Beta']);
+    expect(s.agents['claude-code:s1'].company).toBe('Acme');
+    conn.stop();
+  });
+
+  it('drops floor names it would not accept from config.json, and reads old servers as no floors', () => {
+    const long = 'x'.repeat(81);
+    const msg = parseServerMessage({
+      ...hello([agent('claude-code:s1', { company: long }), agent('claude-code:s2', { company: ' ' })]),
+      floors: ['Acme', '', ' Beta', long, 7, 'Acme', ...Array.from({ length: 60 }, (_, i) => `F${i}`)],
+    });
+    expect(msg?.type).toBe('hello');
+    if (msg?.type !== 'hello') return;
+    expect(msg.floors.slice(0, 2)).toEqual(['Acme', 'F0']);
+    expect(msg.floors).toHaveLength(50);
+    expect(msg.snapshot.agents.map((a) => a.company)).toEqual([undefined, undefined]);
+
+    const { floors: _, ...old } = hello([]) as Extract<ServerMessage, { type: 'hello' }>;
+    const parsed = parseServerMessage(old);
+    expect(parsed?.type === 'hello' && parsed.floors).toEqual([]);
   });
 
   it('sends only pings and reconnects when the server goes silent', () => {

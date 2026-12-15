@@ -197,7 +197,7 @@ export class LiveConnection {
       case 'hello':
         this.sink.applySnapshot(msg.snapshot);
         this.lastReportedAt = ts;
-        this.sink.setConnection({ providers: msg.providers, serverVersion: msg.serverVersion || undefined, lastMessageAt: ts });
+        this.sink.setConnection({ providers: msg.providers, floors: msg.floors, serverVersion: msg.serverVersion || undefined, lastMessageAt: ts });
         return;
       case 'agent.upsert':
         this.sink.upsertAgent(msg.agent);

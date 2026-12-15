@@ -46,6 +46,7 @@ import {
 } from './core/security.ts';
 import { createStaticHandler } from './core/static.ts';
 import { createWsHub, rejectUpgrade } from './core/ws-hub.ts';
+import { companyMatcher, type Company } from './floors.ts';
 import { SERVER_NAME, SERVER_VERSION } from './version.ts';
 
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -84,6 +85,8 @@ export interface StartServerOptions {
   chatRateLimit?: number;
   /** Engine tuning (tests). */
   engineOptions?: Partial<EngineOptions>;
+  /** Floors by folder (config.json `companies`, already parsed). Empty or absent: one office. */
+  companies?: Company[];
   /** Ingest rate limit. Default 1000 requests / 10 s. */
   rateLimit?: { limit: number; windowMs: number };
   /** Engine tick interval in ms. Default 1000. */
@@ -172,7 +175,8 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
 
   const logger = opts.logger ?? createLogger({ quiet: opts.quiet, verbose: opts.verbose });
   const token = opts.token;
-  const engine = new OfficeEngine(opts.engineOptions);
+  const companies = opts.companies ?? [];
+  const engine = new OfficeEngine({ ...(companies.length ? { companyOf: companyMatcher(companies) } : {}), ...opts.engineOptions });
   const staticHandler = createStaticHandler(opts.staticDir === undefined ? defaultStaticDir() : opts.staticDir);
   const rate = opts.rateLimit ?? RATE_LIMIT;
   const limiter = new FixedWindowLimiter(rate.limit, rate.windowMs);
@@ -418,7 +422,8 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   server.keepAliveTimeout = 5_000;
   server.on('clientError', handleClientError);
 
-  const hub = createWsHub({ engine, serverVersion: SERVER_VERSION, providers, logger });
+  const floors = companies.map((c) => c.name);
+  const hub = createWsHub({ engine, serverVersion: SERVER_VERSION, providers, floors, logger });
 
   server.on('upgrade', (req: IncomingMessage, socket, head: Buffer) => {
     socket.on('error', () => socket.destroy());

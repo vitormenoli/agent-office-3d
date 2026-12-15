@@ -44,7 +44,13 @@ export interface EngineOptions {
   toolErrorBadgeMs: number;
   maxActivity: number;
   maxRecentPerAgent: number;
+  /** Desks per floor: every floor is a full office. */
   deskCount: number;
+  /**
+   * Floor (company name) of a session folder, or undefined for the "other" floor. Absent: one
+   * office, no floors (the browser demo, or no `companies` in config.json).
+   */
+  companyOf?: (projectPath: string) => string | undefined;
 }
 
 export const DEFAULT_ENGINE_OPTIONS: EngineOptions = {
@@ -196,7 +202,11 @@ export class OfficeEngine {
 
     // Refresh metadata.
     target.lastEventAt = Math.max(target.lastEventAt, ts);
-    if (e.projectPath && !main.projectPath) main.projectPath = e.projectPath;
+    if (e.projectPath && !main.projectPath) {
+      main.projectPath = e.projectPath;
+      // The folder decides the floor, once: a session seen before its folder moves now.
+      for (const a of this.moveToFloor(main, this.floorOf(e.projectPath))) changed.add(a);
+    }
     if (e.projectName && !main.projectName) main.projectName = e.projectName;
     if (e.model && target === main) main.model = e.model;
     if (target !== main) {
@@ -528,8 +538,8 @@ export class OfficeEngine {
       .sort((a, b) => (a.kind === b.kind ? a.createdAt - b.createdAt : a.kind === 'main' ? -1 : 1));
     let any = false;
     for (const a of waiting) {
-      const desk = this.pickDesk();
-      if (desk < 0) break;
+      const desk = this.pickDesk(a.company);
+      if (desk < 0) continue; // that floor is full; others may still have room
       a.deskIndex = desk;
       any = true;
       this.emit({ type: 'agent.upsert', agent: this.clone(a) });
@@ -589,6 +599,7 @@ export class OfficeEngine {
       return a;
     }
     const projectName = e.projectName ?? basename(e.projectPath);
+    const company = this.floorOf(e.projectPath);
     a = {
       key,
       provider: e.provider,
@@ -598,7 +609,7 @@ export class OfficeEngine {
       name: (!e.agentId && e.agentName) || this.pickName(key),
       role: (!e.agentId && e.agentRole) || defaultRole(e.provider),
       color: this.pickColor(key),
-      deskIndex: this.pickDesk(),
+      deskIndex: this.pickDesk(company),
       state: 'unknown',
       stateSince: 0,
       stateReason: 'created',
@@ -611,6 +622,7 @@ export class OfficeEngine {
       errorCount: 0,
       recent: [],
       simulated: Boolean(e.simulated),
+      ...(company !== undefined ? { company } : {}),
     };
     this.agents.set(key, a);
     return a;
@@ -647,7 +659,7 @@ export class OfficeEngine {
       name: e.agentName || this.pickName(key),
       role: e.agentRole || e.agentType || pending?.subagentType || 'subagent',
       color: this.pickColor(key),
-      deskIndex: this.pickDesk(),
+      deskIndex: this.pickDesk(main.company),
       state: 'unknown',
       stateSince: 0,
       stateReason: 'created',
@@ -660,13 +672,32 @@ export class OfficeEngine {
       errorCount: 0,
       recent: [],
       simulated: Boolean(e.simulated),
+      ...(main.company !== undefined ? { company: main.company } : {}),
     };
     this.agents.set(key, a);
     return a;
   }
 
-  private pickDesk(): number {
-    const used = new Set([...this.agents.values()].map((a) => a.deskIndex));
+  private floorOf(projectPath: string | undefined): string | undefined {
+    return projectPath && this.options.companyOf ? this.options.companyOf(projectPath) : undefined;
+  }
+
+  /** Move a main agent and its subagents to another floor, each to a free desk there. */
+  private moveToFloor(main: AgentSnapshot, company: string | undefined): AgentSnapshot[] {
+    if (main.company === company) return [];
+    const moved = [main, ...this.childrenOf(main)];
+    for (const a of moved) {
+      if (company === undefined) delete a.company;
+      else a.company = company;
+      a.deskIndex = -1; // give the old desk back before taking one upstairs
+      a.deskIndex = this.pickDesk(company);
+    }
+    return moved;
+  }
+
+  /** Lowest free desk on a floor (undefined: the "other" floor), or -1 (lounge). */
+  private pickDesk(company: string | undefined): number {
+    const used = new Set([...this.agents.values()].filter((a) => a.company === company).map((a) => a.deskIndex));
     for (let i = 0; i < this.options.deskCount; i++) if (!used.has(i)) return i;
     return -1;
   }

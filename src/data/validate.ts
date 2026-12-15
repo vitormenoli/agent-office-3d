@@ -6,6 +6,8 @@
  */
 import {
   AGENT_STATES,
+  isFloorName,
+  sanitizeFloors,
   type ActivityEntry,
   type ActivityLevel,
   type AgentSnapshot,
@@ -106,6 +108,7 @@ export function sanitizeAgent(raw: unknown): AgentSnapshot | null {
     lastError,
     recent,
     simulated: raw.simulated === true,
+    ...(isFloorName(raw.company) ? { company: raw.company } : {}),
   };
 }
 
@@ -141,6 +144,7 @@ export function parseServerMessage(data: unknown): ServerMessage | null {
         protocol: num(raw.protocol) ?? 0,
         serverVersion: str(raw.serverVersion) ?? '',
         providers,
+        floors: sanitizeFloors(raw.floors),
         snapshot,
       };
     }

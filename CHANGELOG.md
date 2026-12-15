@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Floors by folder** (opt-in): a `companies` list in `config.json` gives each company a floor,
+  matched by the folder that holds the session. Each floor is a full office with its own desks;
+  sessions in no listed folder go to *Other*. A floor bar shows agent counts and who is waiting,
+  and picking an agent in the sidebar goes to its floor. No `companies`, no change. Only company
+  names reach the browser; the hook sends nothing new (#9).
+
 ## [0.2.0] — 2026-12-15
 
 ### Added

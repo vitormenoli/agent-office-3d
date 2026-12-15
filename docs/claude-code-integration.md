@@ -182,7 +182,8 @@ backup back over the settings file.
 ## Configuration and environment
 
 `~/.agent-office-3d/config.json` (see [`examples/config.example.json`](../examples/config.example.json)):
-`port` (default 4317), `token` (generated), optional `shareFileNames`.
+`port` (default 4317), `token` (generated), optional `shareFileNames`, `chat` and `companies`
+(floors by folder, see the README).
 
 | Variable | Effect |
 | --- | --- |

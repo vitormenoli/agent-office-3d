@@ -5,6 +5,7 @@
  *  - the app shell (src/app/*): reads everything, dispatches UI actions
  */
 import { create } from 'zustand';
+import { floorOf } from './floors.ts';
 import type { ActivityEntry, AgentSnapshot, OfficeSnapshot, ProviderId } from '../../shared/protocol.ts';
 
 export type DataMode = 'live' | 'demo';
@@ -22,6 +23,8 @@ export interface ConnectionInfo {
   attempts: number;
   serverVersion?: string;
   providers: ProviderId[];
+  /** Company floors from the service (config.json `companies`); empty: one office. */
+  floors: string[];
 }
 
 export interface Settings {
@@ -91,6 +94,8 @@ export interface OfficeStore {
   followKey: string | null;
   hoveredKey: string | null;
   filters: Filters;
+  /** Floor chosen in the floor bar (company name or OTHER_FLOOR); null: not chosen yet. */
+  floor: string | null;
   settings: Settings;
   cameraCommand: CameraCommand | null;
   viewMode: ViewMode;
@@ -115,6 +120,7 @@ export interface OfficeStore {
 
   // UI actions
   select: (key: string | null) => void;
+  setFloor: (floor: string | null) => void;
   follow: (key: string | null) => void;
   hover: (key: string | null) => void;
   setFilters: (patch: Partial<Filters>) => void;
@@ -203,7 +209,8 @@ function saveSettings(s: Settings): void {
 }
 
 export const useOfficeStore = create<OfficeStore>()((set, get) => ({
-  connection: { mode: 'demo', status: 'idle', attempts: 0, providers: [] },
+  connection: { mode: 'demo', status: 'idle', attempts: 0, providers: [], floors: [] },
+  floor: null,
   agents: {},
   activity: [],
   selectedKey: null,
@@ -278,9 +285,16 @@ export const useOfficeStore = create<OfficeStore>()((set, get) => ({
       chats: {},
       viewMode: s.viewMode === 'agentView' ? 'firstPerson' : s.viewMode,
       filters: { project: null, session: null },
+      connection: { ...s.connection, floors: [] },
     })),
 
-  select: (key) => set({ selectedKey: key }),
+  // Picking an agent on another floor (e.g. in the sidebar) goes to its floor.
+  select: (key) =>
+    set((s) => {
+      const a = key ? s.agents[key] : undefined;
+      return { selectedKey: key, ...(a && s.connection.floors.length > 0 ? { floor: floorOf(a) } : {}) };
+    }),
+  setFloor: (floor) => set({ floor }),
   follow: (key) => set({ followKey: key }),
   hover: (key) => set({ hoveredKey: key }),
   setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),

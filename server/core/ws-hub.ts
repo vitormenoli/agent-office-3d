@@ -19,6 +19,8 @@ export interface WsHubOptions {
   engine: OfficeEngine;
   serverVersion: string;
   providers: () => ProviderId[];
+  /** Company floor names for hello (config.json order); [] for one office. */
+  floors: string[];
   logger: Logger;
   heartbeatMs?: number;
 }
@@ -93,6 +95,7 @@ export function createWsHub(opts: WsHubOptions): WsHub {
       protocol: PROTOCOL_VERSION,
       serverVersion: opts.serverVersion,
       providers: opts.providers(),
+      floors: opts.floors,
       snapshot: engine.snapshot(),
     };
     send(ws, JSON.stringify(hello));

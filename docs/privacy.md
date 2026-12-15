@@ -43,6 +43,12 @@ With `"shareFileNames": true` in `~/.agent-office-3d/config.json`, the hook also
 name** (e.g. `app.ts`, never the folder) of files used by `Read`, `Edit`, `MultiEdit`, `Write`
 and `NotebookEdit`. It is **off** by default.
 
+### Floors by folder
+
+The optional `companies` list in `config.json` is read by the service only. It matches each
+session's working directory (already sent by the hook) against the listed folders; the folders are
+never sent to the browser, only the company **names**. The hook sends nothing new.
+
 ## What the service keeps
 
 - Agent state and a short activity list **in memory only**. Nothing is written to disk; stopping

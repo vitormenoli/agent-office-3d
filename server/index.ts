@@ -5,12 +5,14 @@
  *                               [--allowed-host <name>]... [--dev]
  *                               [--static <dir>] [--verbose] [--quiet]
  */
+import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { configPath, ensureConfig, effectivePort } from '../scripts/lib/paths.mjs';
 import { portBusyMessage, probeAgentOffice } from '../scripts/lib/preflight.mjs';
 import { defaultStaticDir, startServer, type RunningServer } from './app.ts';
 import { isLoopbackBindHost, normalizeAllowedHost } from './core/security.ts';
+import { parseCompanies } from './floors.ts';
 import { SERVER_VERSION } from './version.ts';
 
 interface CliOptions {
@@ -158,13 +160,16 @@ async function main(): Promise<void> {
     return;
   }
 
-  let cfg: { host?: string; port: number; token: string; chat?: unknown };
+  let cfg: { host?: string; port: number; token: string; chat?: unknown; companies?: unknown };
   try {
     cfg = ensureConfig();
   } catch (err) {
     console.error(`Could not read or create the Agent Office 3D config: ${(err as Error).message}`);
     process.exit(1);
   }
+
+  const { companies, problems } = parseCompanies(cfg.companies, os.homedir());
+  for (const p of problems) console.warn(`  config.json: ${p}`);
 
   const port = opts.port ?? effectivePort(cfg);
   const host = opts.host ?? cfg.host ?? '127.0.0.1';
@@ -184,6 +189,7 @@ async function main(): Promise<void> {
       allowedHosts: opts.allowedHosts,
       devMode: opts.devMode,
       chat: cfg.chat === true,
+      companies,
     });
   } catch (err) {
     const e = err as NodeJS.ErrnoException;

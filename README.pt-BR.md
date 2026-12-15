@@ -231,7 +231,7 @@ Veja [docs/privacy.md](docs/privacy.md) e [SECURITY.md](SECURITY.md).
 ## Configuração
 
 `~/.agent-office-3d/config.json` (o setup grava `version`, `host`, `port` e `token`; adicione
-`shareFileNames` e `chat` você mesmo para ativar):
+`shareFileNames`, `chat` e `companies` você mesmo para ativar):
 
 ```json
 {
@@ -250,6 +250,31 @@ e quais são as travas de segurança.
 
 `shareFileNames: true` (opcional) envia também o **nome** dos arquivos usados por `Read`, `Edit`,
 `MultiEdit`, `Write` e `NotebookEdit` (ex.: `app.ts`, nunca a pasta).
+
+### Andares por pasta (opcional)
+
+Roda sessões de várias empresas ou clientes? Dê um andar para cada uma. Adicione uma lista
+`companies`, com a(s) pasta(s) que guardam os projetos de cada empresa:
+
+```json
+{
+  "companies": [
+    { "name": "Acme", "path": "~/work/acme" },
+    { "name": "Beta Corp", "paths": ["/Volumes/SSD/beta", "~/clients/beta"] }
+  ]
+}
+```
+
+A sessão cai no andar cuja pasta contém o diretório de trabalho dela (a pasta mais específica
+vence); sessões fora de todas as pastas vão para **Outros**. Cada andar é um escritório inteiro,
+com mesas próprias, e os subagentes sentam no andar do agente principal. Uma barra sobre o
+escritório troca de andar e mostra quantos agentes cada um tem, com um selo quando alguém ali está
+aguardando você; escolher um agente na barra lateral leva você ao andar dele.
+
+As pastas precisam ser absolutas (`~/` é a sua pasta pessoal). O serviço compara com o diretório
+de trabalho que o hook já envia; só os **nomes** das empresas chegam ao navegador. Entradas que o
+serviço não consegue usar são ignoradas com um aviso na inicialização. Sem `companies`, o
+escritório funciona exatamente como antes. Reinicie o serviço depois de editar a lista.
 
 | Variável de ambiente | Efeito |
 | --- | --- |

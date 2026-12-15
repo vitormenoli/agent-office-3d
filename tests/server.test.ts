@@ -660,3 +660,52 @@ describe('clientError handling', () => {
     }
   });
 });
+
+describe.runIf(Boolean(getAdapter('claude-code')))('floors by folder (config.json companies)', () => {
+  it('sends the floor names in hello and puts a session on the floor of its folder', async () => {
+    const s = await startServer({
+      port: 0,
+      token: TOKEN,
+      staticDir: null,
+      quiet: true,
+      companies: [
+        { name: 'Acme', paths: ['/work/acme'] },
+        { name: 'Beta', paths: ['/work/beta'] },
+      ],
+    });
+    const client = await connectWs(`ws://127.0.0.1:${s.port}/ws`, { origin: `http://127.0.0.1:${s.port}` });
+    try {
+      const hello = await client.waitFor<Extract<ServerMessage, { type: 'hello' }>>((m) => m.type === 'hello');
+      expect(hello.floors).toEqual(['Acme', 'Beta']);
+      expect(JSON.stringify(hello)).not.toContain('/work/acme');
+
+      const send = (session_id: string, cwd: string) =>
+        rawRequest(s.port, {
+          method: 'POST',
+          path: '/api/events/claude-code',
+          headers: { 'content-type': 'application/json', [TOKEN_HEADER]: TOKEN },
+          body: JSON.stringify({ v: 1, source: 'hook', ts: Date.now(), payload: { hook_event_name: 'SessionStart', session_id, cwd } }),
+        });
+      expect((await send('floor-a', '/work/acme/api')).status).toBe(202);
+      expect((await send('floor-x', '/somewhere/else')).status).toBe(202);
+      const a = await client.waitFor<Extract<ServerMessage, { type: 'agent.upsert' }>>(
+        (m) => m.type === 'agent.upsert' && m.agent.key === 'claude-code:floor-a',
+      );
+      expect(a.agent.company).toBe('Acme');
+      expect(s.engine.getAgent('claude-code:floor-x')!.company).toBeUndefined();
+    } finally {
+      client.close();
+      await s.close();
+    }
+  });
+
+  it('sends no floors when none are configured', async () => {
+    const client = await connectWs(`ws://127.0.0.1:${port}/ws`, { origin: `http://127.0.0.1:${port}` });
+    try {
+      const hello = await client.waitFor<Extract<ServerMessage, { type: 'hello' }>>((m) => m.type === 'hello');
+      expect(hello.floors).toEqual([]);
+    } finally {
+      client.close();
+    }
+  });
+});

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentSnapshot } from '../../shared/protocol.ts';
 import { useOfficeStore } from '../state/store.ts';
 import { DetailPanel } from './DetailPanel.tsx';
+import { FloorBar } from './FloorBar.tsx';
 import { isStaleLive } from './hooks.ts';
 import { Sidebar } from './Sidebar.tsx';
 
@@ -164,5 +165,28 @@ describe('Sidebar', () => {
     useOfficeStore.getState().setConnection({ mode: 'demo', status: 'offline' });
     render(<Sidebar mode="demo" open docked onClose={() => {}} />);
     expect(container.textContent).not.toContain('showing last known state');
+  });
+});
+
+describe('FloorBar', () => {
+  it('renders nothing without floors', () => {
+    render(<FloorBar />);
+    expect(container.querySelector('nav')).toBeNull();
+  });
+
+  it('lists the floors plus Other with counts, marks the current one and switches on click', () => {
+    const s = useOfficeStore.getState();
+    s.setConnection({ floors: ['Acme', 'Beta'] });
+    s.upsertAgent(agent({ key: 'c:s1', sessionId: 's1', company: 'Acme', state: 'waiting' }));
+    s.select('c:s1');
+    render(<FloorBar />);
+    const labels = [...container.querySelectorAll('nav button')].map((b) => b.textContent);
+    expect(labels).toEqual(['Acme111 waiting for you', 'Beta0', 'Other1']);
+    expect(button('Acme').getAttribute('aria-pressed')).toBe('true');
+
+    act(() => button('Other').click());
+    expect(useOfficeStore.getState().floor).toBe('');
+    expect(useOfficeStore.getState().selectedKey).toBeNull();
+    expect(button('Other').getAttribute('aria-pressed')).toBe('true');
   });
 });
