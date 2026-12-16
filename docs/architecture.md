@@ -73,7 +73,7 @@ Demo mode replaces the hook + service half with an in-browser simulator that fee
 | --- | --- |
 | `SessionEnd` received | The session and all its subagents (working, waiting or `unknown`) become `disconnected` at once; subagents are removed a few seconds later, the session after **10 minutes**. |
 | Subagent finished (`SubagentStop`) | `done` for ~12 s, then `disconnected`, then removed after ~8 s. |
-| **No events at all for 3 hours** (any state) | The agent is **removed** — not marked as error or disconnected. Removing a session also removes its subagents. This cleans up terminals that were killed or closed without `SessionEnd`. |
+| **No events at all for 3 hours** (any state except `waiting`) | The agent is **removed** — not marked as error or disconnected. Removing a session also removes its subagents. This cleans up terminals that were killed or closed without `SessionEnd`. A `waiting` session (permission prompt or question) is kept; if its terminal was killed mid-prompt it stays until `SessionEnd` or a service restart. |
 
 Activity inside a subagent counts as activity of its session. If a removed session sends another
 event later, it simply comes back as a new character. The limits are `EngineOptions`
