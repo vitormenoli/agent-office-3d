@@ -15,3 +15,8 @@ Thumbs.db
 events*.jsonl
 # Claude Code local settings
 .claude/settings.local.json
+
+# Local credentials and runtime state
+.agent-office-local/
+
+.vitest/

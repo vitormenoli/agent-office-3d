@@ -204,6 +204,11 @@ export function DetailPanel({ onClose }: { onClose: () => void }) {
             )}
           </Field>
 
+          {agent.surface && (
+            <Field label={t('app.detail.surface')}>
+              <span>Antigravity {agent.surface === 'app' ? 'App' : agent.surface.toUpperCase()}</span>
+            </Field>
+          )}
           {agent.model && (
             <Field label={t('app.detail.model')}>
               <code className="font-mono text-xs text-ink-200">{agent.model}</code>

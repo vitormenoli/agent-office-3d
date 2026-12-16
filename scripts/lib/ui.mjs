@@ -110,6 +110,7 @@ export async function confirm(question, defaultYes = false) {
  * Re-asks on invalid input; Enter selects `defaultIndex`.
  */
 export async function choose(question, options, defaultIndex = options.length - 1) {
+  if (isInteractive() && process.stdin.setRawMode) return chooseWithKeys(question, options, defaultIndex);
   log(`  ${c.bold('?')} ${question}`);
   options.forEach((o, i) => {
     log(`    ${c.bold(String(i + 1) + ')')} ${o.label}`);
@@ -122,4 +123,58 @@ export async function choose(question, options, defaultIndex = options.length - 
     if (Number.isInteger(n) && n >= 1 && n <= options.length) return n - 1;
     warn(`Please type a number between 1 and ${options.length}.`);
   }
+}
+
+/** Arrow navigation in a real terminal; the numbered fallback above supports pipes. */
+function chooseWithKeys(question, options, defaultIndex) {
+  return new Promise((resolve, reject) => {
+    let selected = defaultIndex; const wasRaw = process.stdin.isRaw;
+    log(`  ${c.bold('?')} ${question}`);
+    const render = () => {
+      options.forEach((o, i) => log(`    ${i === selected ? c.brand('>') : ' '} ${i + 1}) ${o.label}${o.hint ? c.dim(` — ${o.hint}`) : ''}`));
+      log(c.dim('    ↑/↓ navigate · Enter select · Ctrl+C cancel'));
+    };
+    const refresh = () => { readline.moveCursor(process.stdout, 0, -(options.length + 1)); readline.clearScreenDown(process.stdout); render(); };
+    const finish = (error) => {
+      process.stdin.off('keypress', keypress); process.stdin.setRawMode(!!wasRaw); process.stdin.pause();
+      if (error) reject(error); else resolve(selected);
+    };
+    const keypress = (_text, key = {}) => {
+      if (key.ctrl && key.name === 'c' || key.name === 'escape') { finish(new Error('Setup canceled.')); return; }
+      if (key.name === 'return' || key.name === 'enter') { finish(); return; }
+      if (key.name === 'up') selected = (selected + options.length - 1) % options.length;
+      else if (key.name === 'down') selected = (selected + 1) % options.length;
+      else if (/^[1-9]$/.test(key.sequence ?? '') && Number(key.sequence) <= options.length) selected = Number(key.sequence) - 1;
+      else return;
+      refresh();
+    };
+    readline.emitKeypressEvents(process.stdin); process.stdin.setRawMode(true); process.stdin.resume();
+    process.stdin.on('keypress', keypress); render();
+  });
+}
+
+/** Never echo credentials, accept keys from command arguments, or print their value. */
+export function askSecret(question) {
+  if (!isInteractive() || !process.stdin.setRawMode) return Promise.reject(new Error('Use --api-key-env NAME in a non-interactive terminal.'));
+  return new Promise((resolve, reject) => {
+    let value = ''; let settled = false; const wasRaw = !!process.stdin.isRaw;
+    const finish = (error) => {
+      if (settled) return; settled = true;
+      process.stdin.off('data', input); process.stdin.off('end', ended);
+      process.stdin.setRawMode(wasRaw); process.stdin.pause(); process.stdout.write('\n');
+      if (error) { value = ''; reject(error); } else resolve(value.trim());
+    };
+    const ended = () => finish(new Error('Secret input closed.'));
+    const input = (chunk) => {
+      for (const character of chunk.toString('utf8')) {
+        if (character === '\u0003') { finish(new Error('Setup canceled.')); return; }
+        if (character === '\r' || character === '\n') { finish(); return; }
+        if (character === '\b' || character === '\u007f') value = value.slice(0, -1);
+        else if (!/[\p{Cc}]/u.test(character) && value.length < 4096) value += character;
+      }
+    };
+    // Consume raw input directly: never attach an echoing readline interface.
+    process.stdin.setRawMode(true); process.stdin.on('data', input); process.stdin.once('end', ended); process.stdin.resume();
+    process.stdout.write(`  ? ${question} (hidden): `);
+  });
 }

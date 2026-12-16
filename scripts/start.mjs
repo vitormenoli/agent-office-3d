@@ -31,6 +31,8 @@ if (nodeTooOld()) {
   process.exit(1);
 }
 
+// Let pending socket close callbacks drain before Node exits (Windows/libuv).
+async function main() {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SERVER_BUNDLE = path.join(ROOT, 'dist-server', 'server.mjs');
 const UI_INDEX = path.join(ROOT, 'dist', 'index.html');
@@ -57,7 +59,7 @@ try {
 } catch (err) {
   console.error(`\n  Could not read or create ${configPath()}: ${err instanceof Error ? err.message : String(err)}`);
   console.error('  Check that the folder is writable, or set AGENT_OFFICE_HOME to another folder.\n');
-  process.exit(1);
+  process.exitCode = 1; return;
 }
 const portArg = Number(flagValue('--port'));
 const port = Number.isInteger(portArg) && portArg > 0 && portArg < 65536 ? portArg : effectivePort(cfg);
@@ -117,7 +119,7 @@ if (existing) {
   console.log(`\n  Agent Office 3D v${existing.version} is already running at ${baseUrl}`);
   console.log(`  Office: ${officeUrl}\n`);
   openBrowser(officeUrl);
-  process.exit(0);
+  process.exitCode = 0; return;
 }
 
 // Something else on our port? Say so clearly instead of building and failing later.
@@ -127,14 +129,14 @@ if (portState === 'in-use') {
   if (await health(1500)) {
     console.log(`\n  Agent Office 3D is already running at ${baseUrl}\n  Office: ${officeUrl}\n`);
     openBrowser(officeUrl);
-    process.exit(0);
+    process.exitCode = 0; return;
   }
   console.error(`\n${indent(portBusyMessage(port, { configFile: configPath() }))}\n`);
-  process.exit(1);
+  process.exitCode = 1; return;
 }
 if (portState === 'denied') {
   console.error(`\n  Permission denied while binding to ${bindHost}:${port}. Choose another port (see "port" in ${configPath()}).\n`);
-  process.exit(1);
+  process.exitCode = 1; return;
 }
 
 const needsBuild = forceBuild || !fs.existsSync(UI_INDEX) || !fs.existsSync(SERVER_BUNDLE);
@@ -145,7 +147,7 @@ if (missing.length > 0) {
     `\n  Dependencies are not installed (missing: ${missing.join(', ')}).\n` +
       `  Run "npm install" in ${ROOT}, then "npm start" again (or "npm run setup" for the guided setup).\n`,
   );
-  process.exit(1);
+  process.exitCode = 1; return;
 }
 
 if (needsBuild) {
@@ -153,7 +155,7 @@ if (needsBuild) {
   const code = await run('npm run build');
   if (code !== 0) {
     console.error('\n  Build failed. Fix the errors above, then run "npm start" again.\n');
-    process.exit(code);
+    process.exitCode = code; return;
   }
 }
 
@@ -161,11 +163,11 @@ const child = spawn(process.execPath, [SERVER_BUNDLE, ...forwarded], { cwd: ROOT
 let exiting = false;
 child.on('error', (err) => {
   console.error(`  Could not start the service: ${err.message}`);
-  process.exit(1);
+  process.exitCode = 1; return;
 });
 child.on('exit', (code, signal) => {
   exiting = true;
-  process.exit(code ?? (signal ? 0 : 1));
+  process.exitCode = code ?? (signal ? 0 : 1); return;
 });
 
 const forward = (signal) => {
@@ -194,3 +196,10 @@ if (ready) {
 } else if (!exiting) {
   console.error(`  The service did not answer at ${baseUrl}/api/health yet. Open ${officeUrl} manually once it is up.`);
 }
+
+}
+
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exitCode = 1;
+});

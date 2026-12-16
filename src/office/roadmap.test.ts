@@ -12,7 +12,7 @@ describe('roadmap board + maps registry', () => {
     const pt = roadmapLines('pt-BR');
     expect(pt.map((l) => l.text)).toEqual([
       'Suporte ao OpenAI Codex',
-      'Suporte ao Google Antigravity',
+      'Validação do Antigravity IDE',
       'Outros agentes de IA',
       'Mais mapas: escritório futurista · casa · nave espacial',
       'Andares por pasta, salas por projeto',

@@ -36,6 +36,7 @@ let seq = 0;
 const newId = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`;
 
 const ERROR_KEYS: Record<string, string> = {
+  native_unavailable: 'chat.error.native',
   disabled: 'chat.error.disabled',
   chat_disabled: 'chat.error.disabled',
   unknown_agent: 'chat.error.unknownAgent',
@@ -64,7 +65,7 @@ function history(key: string): ChatTurn[] {
 }
 
 /** Send a message to an agent. Resolves when the reply is complete (or failed). */
-export async function sendChatMessage(key: string, text: string): Promise<void> {
+export async function sendChatMessage(key: string, text: string, kind: 'question' | 'task' = 'question'): Promise<void> {
   const st = useOfficeStore.getState();
   const agent = st.agents[key];
   const message = text.trim();
@@ -93,7 +94,7 @@ export async function sendChatMessage(key: string, text: string): Promise<void> 
     res = await fetch(`/api/chat/${encodeURIComponent(key)}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', [CHAT_TOKEN_HEADER]: info.token },
-      body: JSON.stringify({ message, history: prior, locale: useOfficeStore.getState().settings.locale }),
+      body: JSON.stringify({ message, kind, history: kind === 'task' ? [] : prior, locale: useOfficeStore.getState().settings.locale }),
     });
   } catch {
     patch({ pending: false, error: chatErrorKey('network') });

@@ -1,3 +1,7 @@
+> Antigravity contribution: [acceptance status and remaining work](docs/maintainer-handoff.md) · [Setup, providers and bundled skills](docs/setup-providers-skills.pt-BR.md).
+
+> Local integration build: Antigravity / Gemini hooks, isolated side chat and API key queues. See [integration guide (Portuguese)](docs/antigravity-integration.pt-BR.md).
+
 <div align="center">
 
 <img src="public/favicon.svg" alt="Agent Office 3D logo" width="88" height="88" />

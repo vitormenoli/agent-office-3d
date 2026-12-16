@@ -198,7 +198,8 @@ export class OfficeEngine {
     target.lastEventAt = Math.max(target.lastEventAt, ts);
     if (e.projectPath && !main.projectPath) main.projectPath = e.projectPath;
     if (e.projectName && !main.projectName) main.projectName = e.projectName;
-    if (e.model && target === main) main.model = e.model;
+    if (e.model) target.model = e.model;
+    if (e.surface) { target.surface = e.surface; if (!main.surface) main.surface = e.surface; }
     if (target !== main) {
       main.lastEventAt = Math.max(main.lastEventAt, ts);
       // A running subagent means its parent is mid-turn. A SubagentStop is not
@@ -604,7 +605,7 @@ export class OfficeEngine {
       stateReason: 'created',
       projectName,
       projectPath: e.projectPath,
-      model: e.model,
+      model: e.agentId ? undefined : e.model,
       createdAt: e.ts,
       lastEventAt: e.ts,
       toolCount: 0,
@@ -739,6 +740,10 @@ function shortProvider(p: string): string {
 
 function defaultRole(p: string): string {
   switch (p) {
+    case 'antigravity':
+      return 'Antigravity';
+    case 'gemini-cli':
+      return 'Gemini CLI';
     case 'claude-code':
       return 'Claude Code';
     case 'demo':

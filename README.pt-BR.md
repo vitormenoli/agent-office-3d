@@ -1,3 +1,7 @@
+> Antigravity contribution: [acceptance status and remaining work](docs/maintainer-handoff.md) · [Setup, providers and bundled skills](docs/setup-providers-skills.pt-BR.md).
+
+> Modificação local: hooks Antigravity / Gemini, chat separado e fila de chaves API. Consulte o [guia da integração](docs/antigravity-integration.pt-BR.md).
+
 <div align="center">
 
 <img src="public/favicon.svg" alt="Logo do Agent Office 3D" width="88" height="88" />

@@ -1,3 +1,5 @@
+import { ProviderSettings } from './ProviderSettings.tsx';
+import { LiveSettings } from './LiveVoice.tsx';
 import { useEffect, useRef } from 'react';
 import { useT } from '../i18n/index.ts';
 import { DEFAULT_SETTINGS, useOfficeStore, type Locale, type Quality } from '../state/store.ts';
@@ -54,6 +56,8 @@ export function SettingsPopover({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="divide-y divide-ink-800">
+        <ProviderSettings />
+        <LiveSettings />
         <div className={row}>
           <span className={label}>{t('app.settings.quality')}</span>
           <Segmented<Quality>

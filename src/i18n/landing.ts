@@ -235,7 +235,7 @@ export const landingMessages: Messages = {
       'Live mode shows your real Claude Code sessions through the local service. Demo mode runs a simulator entirely in your browser and is always labeled “DEMO MODE — SIMULATED DATA”. The hosted website only offers demo mode.',
     'landing.faq.providers.q': 'Does it support Codex, Gemini CLI or other agents?',
     'landing.faq.providers.a':
-      'Claude Code is supported today. The office is provider-agnostic: adapters for Codex, OpenCode, Gemini CLI and OpenClaw are on the roadmap, and contributions are welcome.',
+      'This local build supports Claude Code, Antigravity and Gemini CLI telemetry. Antigravity side chat uses a context snapshot. Codex, OpenCode and OpenClaw adapters are planned.',
     'landing.faq.uninstall.q': 'How do I uninstall it?',
     'landing.faq.uninstall.a':
       'Run npm run uninstall. It removes only the Agent Office hook entries (backing up each settings file first) and the copied hook script; add --purge-data to also delete ~/.agent-office-3d. Then delete the cloned folder.',
@@ -257,7 +257,7 @@ export const landingMessages: Messages = {
     'landing.roadmap.item.i18n': 'English and Portuguese (BR)',
     'landing.roadmap.item.codex': 'Codex adapter',
     'landing.roadmap.item.opencode': 'OpenCode adapter',
-    'landing.roadmap.item.gemini': 'Gemini CLI adapter',
+    'landing.roadmap.item.gemini': 'Gemini CLI live-account validation',
     'landing.roadmap.item.openclaw': 'OpenClaw adapter',
     'landing.roadmap.item.layouts': 'Custom office layouts',
     'landing.roadmap.item.characters': 'Character customization',
@@ -521,7 +521,7 @@ export const landingMessages: Messages = {
       'O modo ao vivo mostra suas sessões reais do Claude Code através do serviço local. O modo demonstração roda um simulador inteiramente no navegador e sempre exibe “MODO DEMONSTRAÇÃO — DADOS SIMULADOS”. O site hospedado oferece apenas o modo demonstração.',
     'landing.faq.providers.q': 'Funciona com Codex, Gemini CLI ou outros agentes?',
     'landing.faq.providers.a':
-      'Hoje o Claude Code é suportado. O escritório não depende de provedor: adaptadores para Codex, OpenCode, Gemini CLI e OpenClaw estão no roadmap, e contribuições são bem-vindas.',
+      'Esta modificação local suporta telemetria do Claude Code, Antigravity e Gemini CLI. O chat Antigravity usa um recorte do contexto. Codex, OpenCode e OpenClaw estão planejados.',
     'landing.faq.uninstall.q': 'Como desinstalo?',
     'landing.faq.uninstall.a':
       'Rode npm run uninstall. Ele remove apenas as entradas de hook do Agent Office (fazendo backup de cada arquivo de configurações antes) e o script de hook copiado; adicione --purge-data para apagar também ~/.agent-office-3d. Depois, apague a pasta clonada.',
@@ -544,7 +544,7 @@ export const landingMessages: Messages = {
     'landing.roadmap.item.i18n': 'Inglês e português (BR)',
     'landing.roadmap.item.codex': 'Adaptador para Codex',
     'landing.roadmap.item.opencode': 'Adaptador para OpenCode',
-    'landing.roadmap.item.gemini': 'Adaptador para Gemini CLI',
+    'landing.roadmap.item.gemini': 'Validação Gemini CLI com conta real',
     'landing.roadmap.item.openclaw': 'Adaptador para OpenClaw',
     'landing.roadmap.item.layouts': 'Layouts de escritório personalizados',
     'landing.roadmap.item.characters': 'Personalização de personagens',
