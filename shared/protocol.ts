@@ -13,8 +13,8 @@
 
 export const PROTOCOL_VERSION = 1;
 
-/** Providers. Only 'claude-code' is implemented in v0.1; the rest are reserved for future adapters. */
-export type ProviderId = 'claude-code' | 'codex' | 'opencode' | 'gemini-cli' | 'openclaw' | 'demo';
+/** Implemented telemetry: Claude Code, Antigravity and Gemini CLI. Other ids are reserved. */
+export type ProviderId = 'claude-code' | 'antigravity' | 'codex' | 'opencode' | 'gemini-cli' | 'openclaw' | 'demo';
 
 /**
  * Visual/semantic state of an agent.
@@ -63,6 +63,8 @@ export type NormalizedEventKind =
  */
 export interface NormalizedEvent {
   provider: ProviderId;
+  /** Antigravity execution surface, derived locally without sharing transcript paths. */
+  surface?: 'app' | 'cli' | 'ide';
   kind: NormalizedEventKind;
   /** Epoch milliseconds when the event happened (hook time), not when it was received. */
   ts: number;
@@ -126,6 +128,8 @@ export interface AgentSnapshot {
   /** Unique key: `${provider}:${sessionId}` for main agents, `${provider}:${sessionId}:${agentId}` for subagents. */
   key: string;
   provider: ProviderId;
+  /** Antigravity execution surface, derived locally without sharing transcript paths. */
+  surface?: 'app' | 'cli' | 'ide';
   kind: AgentKind;
   sessionId: string;
   agentId?: string;

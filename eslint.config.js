@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['dist', 'dist-pages', 'dist-server', 'node_modules', 'coverage', '.agent-office-test'] },
+  { ignores: ['dist', 'dist-pages', 'dist-server', 'node_modules', 'coverage', '.agent-office-test', 'skills/vendor/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

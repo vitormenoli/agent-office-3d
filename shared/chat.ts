@@ -28,6 +28,7 @@ export interface ChatRequestBody {
   /** Earlier turns of this side chat (oldest first), so the fork keeps the conversation. */
   history?: ChatTurn[];
   locale?: 'en' | 'pt-BR';
+  kind?: 'question' | 'task';
 }
 
 export interface ChatInfo {
@@ -47,17 +48,19 @@ export type ChatErrorCode =
   | 'busy'
   | 'cli_not_found'
   | 'timeout'
+  | 'native_unavailable'
   | 'agent_failed'
   | 'aborted';
 
 export type ChatStreamEvent =
+  | { type: 'timing'; stage: 'ready' | 'submitted' | 'first_text' | 'completed'; elapsedMs: number; reused?: boolean }
   | { type: 'start' }
   | { type: 'delta'; text: string }
   | { type: 'done'; text: string }
   | { type: 'error'; code: ChatErrorCode };
 
 /** Validate and normalize a request body. Returns null when invalid. */
-export function parseChatBody(raw: unknown): { message: string; history: ChatTurn[]; locale: 'en' | 'pt-BR' } | null {
+export function parseChatBody(raw: unknown): { message: string; history: ChatTurn[]; locale: 'en' | 'pt-BR'; kind?: 'question' | 'task' } | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.message !== 'string') return null;
@@ -75,7 +78,8 @@ export function parseChatBody(raw: unknown): { message: string; history: ChatTur
     }
   }
   const locale = r.locale === 'pt-BR' ? 'pt-BR' : 'en';
-  return { message, history, locale };
+  if (r.kind !== undefined && r.kind !== 'question' && r.kind !== 'task') return null;
+  return { message, history, locale, ...(r.kind ? { kind: r.kind as 'question' | 'task' } : {}) };
 }
 
 /** Strip control / bidi characters (keep newlines and tabs) and cap the length. */

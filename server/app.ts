@@ -1,3 +1,7 @@
+import { NativeRuntime, createNativeInteraction } from './interaction/native.ts';
+import { readLiveSettings } from './live/settings.ts';
+import { ProviderStore } from './providers/store.ts';
+import { createLiveService, type LiveOptions } from './live/service.ts';
 /**
  * Agent Office 3D local service: node:http + ws, no framework.
  *
@@ -82,6 +86,9 @@ export interface StartServerOptions {
   chatAdapters?: AgentChatAdapter[];
   /** Max chat requests per minute. Default 30. */
   chatRateLimit?: number;
+  /** Injectable voice dependencies for offline tests. */
+  liveOptions?: Partial<Pick<LiveOptions, 'connect' | 'fetchFn'>>;
+  providerStore?: ProviderStore;
   /** Engine tuning (tests). */
   engineOptions?: Partial<EngineOptions>;
   /** Ingest rate limit. Default 1000 requests / 10 s. */
@@ -192,12 +199,17 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   };
 
   let boundPort = requestedPort;
+  const providerStore = opts.providerStore ?? new ProviderStore();
+  const managementToken = crypto.randomBytes(24).toString('hex');
+  const nativeRuntime = new NativeRuntime();
+  const nativeInteraction = createNativeInteraction(nativeRuntime);
+  const live = createLiveService({ engine, store: providerStore, token: managementToken, enabled: !allowRemote, nativeRuntime, ...opts.liveOptions });
 
   /* ------------------------------- chat state ------------------------------ */
   const chatEnabled = Boolean(opts.chat) && !allowRemote;
   // A fresh token per run: the page fetches it from GET /api/chat (same-origin only, no CORS).
   const chatToken = crypto.randomBytes(24).toString('hex');
-  const chatAdapter = createChatRegistry(opts.chatAdapters);
+  const chatAdapter = createChatRegistry(opts.chatAdapters, providerStore);
   const chatLimiter = new FixedWindowLimiter(opts.chatRateLimit ?? 30, 60_000);
   const activeChats = new Map<string, AbortController>();
   const MAX_ACTIVE_CHATS = 3;
@@ -257,6 +269,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     let accepted = 0;
     const kinds: string[] = [];
     for (const ev of events.slice(0, MAX_EVENTS_PER_REQUEST)) {
+      if (nativeRuntime.isSideSession(ev.agentId ?? ev.sessionId)) continue;
       try {
         engine.ingest(ev);
         accepted += 1;
@@ -318,9 +331,20 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     };
     logger.debug(`chat ${agent.provider}: message for ${agent.shortId}`);
     try {
-      await adapter.send({ agent, message: parsed.message, history: parsed.history, locale: parsed.locale }, emit, ac.signal);
-    } catch {
-      emit({ type: 'error', code: 'agent_failed' });
+      const request = { agent, message: parsed.message, history: parsed.history, locale: parsed.locale };
+      const connections = providerStore.read();
+      const apiChat = connections.chatMode === 'api' && !!connections.activeId;
+      if (!opts.chatAdapters?.length && (parsed.kind === 'task' || (!apiChat && readLiveSettings(providerStore).conversationMode === 'agent'))) {
+        if (parsed.kind === 'task') {
+          emit({ type: 'start' });
+          await nativeInteraction.task({ ...request, history: [] }, ac.signal);
+          emit({ type: 'done', text: parsed.locale === 'pt-BR' ? 'Tarefa encaminhada à sessão de trabalho.' : 'Task delivered to the working session.' });
+        } else await nativeInteraction.ask(request, emit, ac.signal);
+      } else await adapter.send(request, emit, ac.signal);
+    } catch (e) {
+      const code = e instanceof Error && /^native_[a-z_0-9]+$/.test(e.message) ? e.message : 'agent_failed';
+      logger.warn(`native conversation: ${code}`);
+      emit({ type: 'error', code: code.startsWith('native_') ? 'native_unavailable' : 'agent_failed' });
     } finally {
       activeChats.delete(slot);
       if (!res.writableEnded) res.end();
@@ -332,6 +356,34 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     const origin = headerValue(req.headers.origin);
     if (!isAllowedOrigin(origin, boundPort, { allowRemote, devMode, hostHeader: req.headers.host })) {
       sendError(res, 403, 'forbidden_origin');
+      return;
+    }
+    if (pathname === '/api/native/runtime') {
+      if (allowRemote || req.method !== 'POST' || !tokensEqual(headerValue(req.headers[TOKEN_HEADER]) ?? '', token)) return sendError(res, 403, 'forbidden');
+      const body = await readBody(req, 8192);
+      if (!body.ok) return sendError(res, 413, 'payload_too_large');
+      try { nativeRuntime.register(JSON.parse(body.body.toString('utf8'))); sendJson(res, 200, { connected: true }); }
+      catch { sendError(res, 400, 'invalid_payload'); }
+      return;
+    }
+    if (pathname === '/api/native/status' && req.method === 'GET') { sendJson(res, 200, { appConnected: !allowRemote && nativeRuntime.available }); return; }
+    if (pathname === '/api/live' || pathname.startsWith('/api/live/')) return live.handleHttp(req, res, pathname);
+    if (pathname === '/api/providers') {
+      if (allowRemote) return sendError(res, 403, 'forbidden');
+      if (req.method === 'GET') {
+        try { sendJson(res, 200, { token: managementToken, ...providerStore.publicSettings() }); }
+        catch { sendError(res, 500, 'internal_error'); }
+        return;
+      }
+      if (req.method !== 'PUT') return sendError(res, 405, 'method_not_allowed', { Allow: 'GET, PUT' });
+      if (!tokensEqual(headerValue(req.headers['x-agent-office-management']) ?? '', managementToken)) return sendError(res, 403, 'forbidden');
+      if (!isJsonContentType(headerValue(req.headers['content-type']))) return sendError(res, 415, 'unsupported_media_type');
+      const body = await readBody(req, MAX_BODY_BYTES);
+      if (!body.ok) return sendError(res, 413, 'payload_too_large');
+      try {
+        providerStore.update(JSON.parse(body.body.toString('utf8')));
+        sendJson(res, 200, providerStore.publicSettings());
+      } catch { sendError(res, 400, 'invalid_payload'); }
       return;
     }
     if (pathname === '/api/health') {
@@ -430,14 +482,15 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       } catch {
         return rejectUpgrade(socket, 400, 'Bad Request');
       }
-      if (pathname !== '/ws') return rejectUpgrade(socket, 404, 'Not Found');
+      if (pathname !== '/ws' && pathname !== '/ws/live') return rejectUpgrade(socket, 404, 'Not Found');
       // Browsers always send Origin; a missing Origin means a local non-browser client.
       const origin = headerValue(req.headers.origin);
       if (!isAllowedOrigin(origin, boundPort, { allowRemote, devMode, hostHeader: req.headers.host })) {
         logger.debug('rejected a WebSocket connection from a foreign origin');
         return rejectUpgrade(socket, 403, 'Forbidden');
       }
-      hub.handleUpgrade(req, socket, head);
+      if (pathname === '/ws/live') live.handleUpgrade(req, socket, head);
+      else hub.handleUpgrade(req, socket, head);
     } catch {
       rejectUpgrade(socket, 500, 'Internal Server Error');
     }
@@ -476,8 +529,10 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     closing = new Promise<void>((resolve) => {
       clearInterval(ticker);
       for (const ac of activeChats.values()) ac.abort();
+      live.close();
+      nativeInteraction.close();
       hub.close();
-      server.close(() => resolve());
+      server.close(() => { void nativeRuntime.close().then(resolve); });
       server.closeAllConnections();
     });
     return closing;

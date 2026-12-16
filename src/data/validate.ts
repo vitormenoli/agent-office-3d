@@ -17,7 +17,7 @@ import {
 type Obj = Record<string, unknown>;
 
 const LEVELS: readonly ActivityLevel[] = ['info', 'success', 'warning', 'error'];
-const PROVIDERS: readonly ProviderId[] = ['claude-code', 'codex', 'opencode', 'gemini-cli', 'openclaw', 'demo'];
+const PROVIDERS: readonly ProviderId[] = ['claude-code', 'antigravity', 'codex', 'opencode', 'gemini-cli', 'openclaw', 'demo'];
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 function isObj(v: unknown): v is Obj {
@@ -81,6 +81,7 @@ export function sanitizeAgent(raw: unknown): AgentSnapshot | null {
   return {
     key,
     provider,
+    surface: ['app', 'cli', 'ide'].includes(String(raw.surface)) ? raw.surface as AgentSnapshot['surface'] : undefined,
     kind,
     sessionId,
     agentId: str(raw.agentId),

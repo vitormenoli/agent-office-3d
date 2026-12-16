@@ -5,7 +5,9 @@
  */
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { CHAT_MAX_MESSAGE } from '../../shared/chat.ts';
+import { LiveVoiceControls } from './LiveVoice.tsx';
 import { sendChatMessage } from '../data/chat.ts';
+import { useLocale } from '../i18n/index.ts';
 import { useT } from '../i18n/index.ts';
 import { useOfficeStore, type ChatMessage } from '../state/store.ts';
 import { IconClose } from './icons.tsx';
@@ -15,16 +17,19 @@ const EMPTY: ChatMessage[] = [];
 
 export function ChatPanel({ onClose }: { onClose: () => void }) {
   const t = useT();
+  const pt = useLocale() === 'pt-BR';
   const chatKey = useOfficeStore((s) => s.chatKey);
   const agent = useOfficeStore((s) => (s.chatKey ? s.agents[s.chatKey] : undefined));
   const messages = useOfficeStore((s) => (s.chatKey ? (s.chats[s.chatKey] ?? EMPTY) : EMPTY));
   const demo = useOfficeStore((s) => s.connection.mode === 'demo') || !!agent?.simulated;
   const [draft, setDraft] = useState('');
+  const [intent, setIntent] = useState<'question' | 'task'>('question');
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const busy = messages.some((m) => m.pending);
 
   useEffect(() => {
+    setIntent('question');
     inputRef.current?.focus({ preventScroll: true });
   }, [chatKey]);
 
@@ -42,7 +47,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
     const text = draft.trim();
     if (!text || busy) return;
     setDraft('');
-    void sendChatMessage(chatKey, text);
+    void sendChatMessage(chatKey, text, intent);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -90,8 +95,10 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
       </header>
 
       <p className={cx('border-b border-ink-700 px-4 py-2 text-[11px] leading-snug', demo ? 'text-state-waiting' : 'text-ink-300')}>
-        {demo ? t('chat.demoNote') : t('chat.note')}
+        {demo ? t('chat.demoNote') : pt ? 'Perguntas seguem a opção Quem responde nas configurações de voz. Tarefas explícitas são enviadas à sessão de trabalho quando o conector oferecer suporte.' : 'Questions follow Who answers in voice settings. Explicit tasks are sent to the working session when supported by its connector.'}
       </p>
+
+      <LiveVoiceControls key={chatKey} agentKey={chatKey} disabled={demo} />
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3" aria-live="polite">
         {messages.length === 0 && <p className="py-6 text-center text-sm text-ink-400">{t('chat.empty')}</p>}
@@ -112,6 +119,12 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
         ))}
       </div>
 
+      <label className="px-3 pt-2 text-xs text-ink-300">{pt ? 'Mensagem para o agente' : 'Message to agent'}
+        <select className="ml-2 rounded border border-ink-700 bg-ink-950 p-1" value={intent} onChange={(e) => setIntent(e.target.value as 'question' | 'task')}>
+          <option value="question">{pt ? 'Pergunta · conversa isolada' : 'Question · isolated conversation'}</option>
+          <option value="task">{pt ? 'Tarefa · enviar à sessão principal' : 'Task · send to working session'}</option>
+        </select>
+      </label>
       <form onSubmit={send} className="flex items-end gap-2 border-t border-ink-700 p-3">
         <textarea
           ref={inputRef}
