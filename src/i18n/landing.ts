@@ -235,15 +235,16 @@ export const landingMessages: Messages = {
       'Live mode shows your real Claude Code sessions through the local service. Demo mode runs a simulator entirely in your browser and is always labeled “DEMO MODE — SIMULATED DATA”. The hosted website only offers demo mode.',
     'landing.faq.providers.q': 'Does it support Codex, Gemini CLI or other agents?',
     'landing.faq.providers.a':
-      'Claude Code is supported today. The office is provider-agnostic: adapters for Codex, OpenCode, Gemini CLI and OpenClaw are on the roadmap, and contributions are welcome.',
+      'Claude Code and OpenCode are supported today. The office is provider-agnostic: adapters for Codex, Gemini CLI and OpenClaw are on the roadmap, and contributions are welcome.',
     'landing.faq.uninstall.q': 'How do I uninstall it?',
     'landing.faq.uninstall.a':
-      'Run npm run uninstall. It removes only the Agent Office hook entries (backing up each settings file first) and the copied hook script; add --purge-data to also delete ~/.agent-office-3d. Then delete the cloned folder.',
+      'Run npm run uninstall. It removes the Agent Office hook entries (backing up each settings file first), the copied hook script and the OpenCode plugin folder; add --purge-data to also delete ~/.agent-office-3d. Then delete the cloned folder. If you only want to drop the OpenCode plugin, use npm run opencode:uninstall.',
 
     'landing.roadmap.kicker': 'roadmap',
     'landing.roadmap.title': 'Where the office goes next',
-    'landing.roadmap.lead': 'v0.1 focuses on doing Claude Code really well. The next steps open the office to more agents and more ways to look at their work.',
-    'landing.roadmap.now.tag': 'v0.1 · now',
+    'landing.roadmap.lead':
+      'v0.2 ships first person, agent chat and the OpenCode adapter. The next steps open the office to more agents and more ways to look at their work.',
+    'landing.roadmap.now.tag': 'v0.2 · now',
     'landing.roadmap.now.title': 'Available today',
     'landing.roadmap.next.tag': 'next',
     'landing.roadmap.next.title': 'More agents',
@@ -256,7 +257,7 @@ export const landingMessages: Messages = {
     'landing.roadmap.item.privacy': 'Local-first, token-protected service',
     'landing.roadmap.item.i18n': 'English and Portuguese (BR)',
     'landing.roadmap.item.codex': 'Codex adapter',
-    'landing.roadmap.item.opencode': 'OpenCode adapter',
+    'landing.roadmap.item.opencode': 'OpenCode adapter, live monitoring (chat adapter next)',
     'landing.roadmap.item.gemini': 'Gemini CLI adapter',
     'landing.roadmap.item.openclaw': 'OpenClaw adapter',
     'landing.roadmap.item.layouts': 'Custom office layouts',
@@ -521,16 +522,16 @@ export const landingMessages: Messages = {
       'O modo ao vivo mostra suas sessões reais do Claude Code através do serviço local. O modo demonstração roda um simulador inteiramente no navegador e sempre exibe “MODO DEMONSTRAÇÃO — DADOS SIMULADOS”. O site hospedado oferece apenas o modo demonstração.',
     'landing.faq.providers.q': 'Funciona com Codex, Gemini CLI ou outros agentes?',
     'landing.faq.providers.a':
-      'Hoje o Claude Code é suportado. O escritório não depende de provedor: adaptadores para Codex, OpenCode, Gemini CLI e OpenClaw estão no roadmap, e contribuições são bem-vindas.',
+      'Hoje o Claude Code e o OpenCode são suportados. O escritório não depende de provedor: adaptadores para Codex, Gemini CLI e OpenClaw estão no roadmap, e contribuições são bem-vindas.',
     'landing.faq.uninstall.q': 'Como desinstalo?',
     'landing.faq.uninstall.a':
-      'Rode npm run uninstall. Ele remove apenas as entradas de hook do Agent Office (fazendo backup de cada arquivo de configurações antes) e o script de hook copiado; adicione --purge-data para apagar também ~/.agent-office-3d. Depois, apague a pasta clonada.',
+      'Rode npm run uninstall. Ele remove as entradas de hook do Agent Office (fazendo backup de cada arquivo de configurações antes), o script de hook copiado e a pasta do plugin do OpenCode; adicione --purge-data para apagar também ~/.agent-office-3d. Depois, apague a pasta clonada. Se quiser remover só o plugin do OpenCode, use npm run opencode:uninstall.',
 
     'landing.roadmap.kicker': 'roadmap',
     'landing.roadmap.title': 'Os próximos passos do escritório',
     'landing.roadmap.lead':
-      'A v0.1 foca em fazer o Claude Code funcionar muito bem. Os próximos passos abrem o escritório para mais agentes e mais formas de acompanhar o trabalho deles.',
-    'landing.roadmap.now.tag': 'v0.1 · agora',
+      'A v0.2 traz primeira pessoa, conversa com agentes e o adaptador do OpenCode. Os próximos passos abrem o escritório para mais agentes e mais formas de acompanhar o trabalho deles.',
+    'landing.roadmap.now.tag': 'v0.2 · agora',
     'landing.roadmap.now.title': 'Disponível hoje',
     'landing.roadmap.next.tag': 'em seguida',
     'landing.roadmap.next.title': 'Mais agentes',
@@ -543,7 +544,7 @@ export const landingMessages: Messages = {
     'landing.roadmap.item.privacy': 'Serviço local-first protegido por token',
     'landing.roadmap.item.i18n': 'Inglês e português (BR)',
     'landing.roadmap.item.codex': 'Adaptador para Codex',
-    'landing.roadmap.item.opencode': 'Adaptador para OpenCode',
+    'landing.roadmap.item.opencode': 'Adaptador do OpenCode, monitoramento ao vivo (conversa fica para depois)',
     'landing.roadmap.item.gemini': 'Adaptador para Gemini CLI',
     'landing.roadmap.item.openclaw': 'Adaptador para OpenClaw',
     'landing.roadmap.item.layouts': 'Layouts de escritório personalizados',

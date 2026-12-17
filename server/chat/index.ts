@@ -23,15 +23,23 @@ export const plannedChatAdapters: readonly AgentChatAdapter[] = [
   stub('antigravity', 'Google Antigravity'),
 ];
 
-export function createChatRegistry(extra: AgentChatAdapter[] = []): (providerId: string) => AgentChatAdapter | undefined {
+/** Every working chat adapter: implemented built-ins plus `extra` replacements (tests). */
+export function listChatAdapters(extra: AgentChatAdapter[] = []): AgentChatAdapter[] {
   const map = new Map<string, AgentChatAdapter>();
   for (const a of plannedChatAdapters) map.set(a.id, a);
   map.set('claude-code', createClaudeCodeChat());
   for (const a of extra) map.set(a.id, a);
-  return (id) => {
-    const a = map.get(id);
-    return a?.implemented ? a : undefined;
-  };
+  return [...map.values()].filter((a) => a.implemented);
+}
+
+/** Provider ids that can answer chat today (e.g. ['claude-code']). */
+export function chatProviderIds(extra: AgentChatAdapter[] = []): string[] {
+  return listChatAdapters(extra).map((a) => a.id);
+}
+
+export function createChatRegistry(extra: AgentChatAdapter[] = []): (providerId: string) => AgentChatAdapter | undefined {
+  const map = new Map(listChatAdapters(extra).map((a) => [a.id, a]));
+  return (id) => map.get(id);
 }
 
 export type { AgentChatAdapter, ChatRequest } from './types.ts';

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHAT_TOKEN_HEADER } from '../../shared/chat.ts';
 import type { AgentSnapshot } from '../../shared/protocol.ts';
 import { useOfficeStore } from '../state/store.ts';
-import { chatErrorKey, resetChatInfo, sendChatMessage } from './chat.ts';
+import { canChatWith } from '../../shared/chat.ts';
+import { chatErrorKey, chatProvidersFrom, refreshChatProviders, resetChatInfo, sendChatMessage } from './chat.ts';
 
 const KEY = 'claude-code:abc123';
 
@@ -105,6 +106,45 @@ describe('agent chat (client)', () => {
     useOfficeStore.getState().upsertAgent(agent());
     await sendChatMessage(KEY, 'oi');
     expect(messages()[1]).toMatchObject({ pending: false, error: 'chat.error.disabled' });
+  });
+
+  it('publishes chat-capable providers and only opens chat for agents that can answer', async () => {
+    expect(chatProvidersFrom({ enabled: true, providers: ['claude-code', 42 as unknown as string, 'claude-code'] })).toEqual([
+      'claude-code',
+    ]);
+    expect(chatProvidersFrom({ enabled: false, reason: 'disabled' })).toEqual([]);
+    expect(chatProvidersFrom(null)).toEqual([]);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ enabled: true, token: 't', providers: ['claude-code'] }), { status: 200 })),
+    );
+    useOfficeStore.getState().setConnection({ mode: 'live' });
+    await refreshChatProviders();
+    expect(useOfficeStore.getState().chatProviders).toEqual(['claude-code']);
+
+    const claudeKey = 'claude-code:s1';
+    const ocKey = 'opencode:ses_1';
+    useOfficeStore.getState().upsertAgent(agent({ key: claudeKey, sessionId: 's1' }));
+    useOfficeStore.getState().upsertAgent(agent({ key: ocKey, provider: 'opencode', sessionId: 'ses_1', name: 'Aldo' }));
+
+    // OpenCode has no chat adapter yet: Talk stays closed even with chat enabled for Claude Code.
+    useOfficeStore.getState().openChat(ocKey);
+    expect(useOfficeStore.getState().chatKey).toBeNull();
+    useOfficeStore.getState().openChat(claudeKey);
+    expect(useOfficeStore.getState().chatKey).toBe(claudeKey);
+    useOfficeStore.getState().closeChat();
+
+    // Demo mode and simulated agents answer with a local script, so they can chat.
+    useOfficeStore.getState().upsertAgent(agent({ key: ocKey, provider: 'opencode', sessionId: 'ses_1', simulated: true }));
+    useOfficeStore.getState().openChat(ocKey);
+    expect(useOfficeStore.getState().chatKey).toBe(ocKey);
+    useOfficeStore.getState().clearAll();
+    useOfficeStore.getState().setConnection({ mode: 'demo' });
+    useOfficeStore.getState().upsertAgent(agent({ key: ocKey, provider: 'opencode', sessionId: 'ses_1' }));
+    useOfficeStore.getState().openChat(ocKey);
+    expect(useOfficeStore.getState().chatKey).toBe(ocKey);
+    expect(canChatWith({ provider: 'opencode' }, 'demo', [])).toBe(true);
   });
 
   it('maps server error codes and ignores a second message while one is pending', async () => {

@@ -12,7 +12,7 @@ Agent Office 3D is a small pipeline that runs entirely on your machine:
 ┌──────────────────────────────┐   WebSocket /ws    ┌─────────────────────────────────────────┐
 │ Browser: React app           │ ◄───────────────── │ Local service (Node, 127.0.0.1:4317)    │
 │  zustand store               │  hello + snapshot  │  security: token, Host, Origin, limits  │
-│  React Three Fiber office    │  agent.upsert      │  adapter (claude-code) → NormalizedEvent│
+│  React Three Fiber office    │  agent.upsert      │  adapters (claude-code, opencode) → …   │
 │  sidebar / panels / settings │  agent.remove      │  OfficeEngine (shared/engine.ts)        │
 └──────────────────────────────┘  activity, pong    │  static UI from dist/                   │
                                                     └─────────────────────────────────────────┘
@@ -26,12 +26,14 @@ Demo mode replaces the hook + service half with an in-browser simulator that fee
 | Component | Path | Responsibility |
 | --- | --- | --- |
 | Hook script | `integrations/claude-code/hook.mjs` | Zero-dependency Node script run by Claude Code. Reads stdin (≤ 1 MiB / 3 s), keeps whitelisted fields, classifies tool errors locally, POSTs with a 1.5 s timeout, always exits `0`, never writes stdout. Copied to `~/.agent-office-3d/bin/claude-code-hook.mjs`. |
+| OpenCode plugin | `integrations/opencode/` (`index.ts`, `config.ts`, `sanitize.ts`) | OpenCode V2 server plugin: subscribes to lifecycle events (`ctx.event.subscribe`) and tool hooks (`ctx.tool.hook`), resolves session/subagent metadata (`ctx.session.get`), whitelists fields and POSTs to `/api/events/opencode` with a 1.5 s timeout. Copied to `<OpenCode config dir>/plugins/agent-office-3d/` (or a project's `.opencode/plugins/`) by `scripts/hooks-opencode.mjs`. |
 | Installer | `scripts/hooks.mjs`, `scripts/lib/claude-settings.mjs` | Adds/removes one async hook entry per event in the chosen settings file, with backups, atomic writes and an ownership marker. |
+| OpenCode installer | `scripts/hooks-opencode.mjs` | Copies/removes the three plugin files in a dedicated `agent-office-3d` folder (user or project scope), with backups, dry-run, consent and an ownership check on the folder's `index.ts`. Never edits `opencode.json(c)`. |
 | Setup / start / dev | `scripts/setup.mjs`, `scripts/start.mjs`, `scripts/dev.mjs` | Guided setup; start the bundled service and open the browser; dev mode with Vite + service auto-restart. |
 | Paths & config | `scripts/lib/paths.mjs` | Data dir (`$AGENT_OFFICE_HOME` or `~/.agent-office-3d`), `config.json` with port + random token, port override. Also read (never created) by `vite.config.ts` so the dev proxy targets the same port. |
 | Pre-flight checks | `scripts/lib/preflight.mjs` | Missing dependencies, "is the port free?", "is it Agent Office answering?" — used by setup/start/dev and the service CLI for clear messages. |
 | Local service | `server/app.ts`, `server/index.ts`, `server/core/*` | `node:http` + `ws`. Ingest endpoint, health/state endpoints, static file server for `dist/`, WebSocket hub, security checks, body limits, rate limiting. Bundled to `dist-server/server.mjs` with esbuild. |
-| Adapters | `server/adapters/*` | Convert provider payloads to `NormalizedEvent`s. Claude Code is implemented; Codex, OpenCode, Gemini CLI and OpenClaw are registered stubs. See [adapters.md](adapters.md). |
+| Adapters | `server/adapters/*` | Convert provider payloads to `NormalizedEvent`s. Claude Code and OpenCode are implemented; Codex, Gemini CLI and OpenClaw are registered stubs. See [adapters.md](adapters.md). |
 | Protocol | `shared/protocol.ts` | `NormalizedEvent`, `AgentSnapshot`, `ActivityEntry`, WebSocket `ServerMessage` / `ClientMessage`, constants. No Node or DOM APIs. |
 | Engine | `shared/engine.ts` | Pure, deterministic state machine: `ingest(event)`, `tick(now)`, `snapshot()`, `subscribe(change)`. Assigns desks, names, colors; derives states; keeps activity. |
 | Data sources | `src/data/*` | `useDataSource('live' \| 'demo')`: WebSocket client with reconnect, or the demo simulator. |
@@ -61,7 +63,7 @@ Demo mode replaces the hook + service half with an in-browser simulator that fee
 | --- | --- | --- |
 | `available` | `SessionStart`; `idle_prompt` notification; 8 s after `done` (main agents) | a prompt, tool or permission event |
 | `working` | `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `SubagentStart`, activity inside a subagent, after a permission is resolved | `Stop`, a waiting event, an error, inactivity |
-| `waiting` | `PermissionRequest`; `Notification` of type `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input` | the next tool / prompt event, `PermissionDenied` |
+| `waiting` | `PermissionRequest`; `Notification` of type `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input` (OpenCode: `permission.asked`, `form.created`) | the next tool / prompt event, `PermissionDenied`, `PermissionGranted` |
 | `done` | `Stop` (main), `SubagentStop` (subagent) | main → `available` after 8 s; subagent → leaves after ~12 s |
 | `error` | `StopFailure` (rate limit, auth, billing, server error…) — **only real failures** | the next prompt / tool event |
 | `disconnected` | `SessionEnd` (session and its subagents); finished subagents leaving | removed after 10 min (sessions) / a few seconds (subagents) |
@@ -117,6 +119,7 @@ forces demo mode, hides live-only actions and never opens a WebSocket. Routing u
 ```
 agent-office-3d/
 ├─ integrations/claude-code/hook.mjs   hook script copied to ~/.agent-office-3d/bin/
+├─ integrations/opencode/              OpenCode V2 plugin copied to <config dir>/plugins/agent-office-3d/
 ├─ server/                             local service (TypeScript, bundled with esbuild)
 │  ├─ adapters/                        provider adapters + registry
 │  └─ core/                            security, body, rate limit, static, ws hub, log
@@ -128,7 +131,7 @@ agent-office-3d/
 │  ├─ data/                            live WebSocket client + demo simulator
 │  ├─ state/                           zustand store
 │  └─ i18n/                            EN + PT-BR dictionaries
-├─ scripts/                            setup, start, dev, hooks, uninstall, simulate, build-server
+├─ scripts/                            setup, start, dev, hooks (+ hooks-opencode), uninstall, simulate, build-server
 ├─ tests/                              Node tests + real anonymized Claude Code fixtures
 ├─ docs/                               documentation
 ├─ examples/                           example config and Claude Code settings

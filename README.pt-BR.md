@@ -7,7 +7,8 @@
 **Your AI agents. Your virtual office.**
 
 Veja seus agentes de IA de programação trabalhando como personagens em um escritório 3D, em tempo
-real — movidos por eventos reais de hooks do Claude Code, inteiramente na sua máquina.
+real — movidos por eventos reais de hooks do Claude Code e de um plugin nativo do OpenCode,
+inteiramente na sua máquina.
 
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-77DD77.svg)](LICENSE)
 [![Node >= 20.19](https://img.shields.io/badge/node-%3E%3D20.19-77DD77?logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -20,6 +21,7 @@ real — movidos por eventos reais de hooks do Claude Code, inteiramente na sua 
 [Demo ao vivo](https://vitormenoli.github.io/agent-office-3d/) ·
 [Início rápido](#início-rápido) ·
 [Integração com Claude Code](docs/claude-code-integration.md) ·
+[Integração com OpenCode](docs/opencode-integration.md) ·
 [Solução de problemas](docs/troubleshooting.md)
 
 </div>
@@ -61,21 +63,23 @@ Toda troca entre a visão geral, a primeira pessoa e os olhos do agente é uma t
 
 ## Por quê
 
-O terminal funciona bem para um agente. Quando você roda várias sessões do Claude Code, cada uma
-criando subagentes, fica difícil saber quem está trabalhando, quem terminou e — principalmente —
-quem está **esperando por você**. O Agent Office 3D transforma cada sessão e subagente em um
-personagem num escritório isométrico, para você entender tudo num relance.
+O terminal funciona bem para um agente. Quando você roda várias sessões do Claude Code ou do
+OpenCode, cada uma criando subagentes, fica difícil saber quem está trabalhando, quem terminou e —
+principalmente — quem está **esperando por você**. O Agent Office 3D transforma cada sessão e
+subagente em um personagem num escritório isométrico, para você entender tudo num relance.
 
-- **Gratuito e de código aberto** (MIT). **Não consome tokens de IA** — só lê eventos de hooks (a
-  conversa com agentes, opcional e desligada por padrão, é a única exceção).
+- **Gratuito e de código aberto** (MIT). **Não consome tokens de IA** — só lê eventos de hooks e do
+  plugin do OpenCode (a conversa com agentes, opcional e desligada por padrão, é a única exceção).
 - **Local-first.** Sem telemetria, sem nuvem, sem conta. Nada sai da sua máquina.
-- **Nunca deixa o Claude Code mais lento.** Os hooks são assíncronos, sempre saem com código `0` e
-  não imprimem nada.
+- **Nunca deixa seus agentes mais lentos.** Os hooks do Claude Code são assíncronos, sempre saem
+  com código `0` e não imprimem nada; o plugin do OpenCode só agenda trabalho sem bloquear nenhuma
+  ferramenta.
 
 ## Recursos
 
-- **Tempo real a partir de hooks reais** — sessões, prompts, ferramentas, pedidos de permissão,
-  notificações, subagentes e falhas, transmitidos por um WebSocket local.
+- **Tempo real a partir de eventos reais** — sessões, prompts, ferramentas, pedidos de permissão,
+  subagentes e falhas, de hooks do Claude Code e de um plugin do OpenCode, transmitidos por um
+  WebSocket local.
 - **Um personagem por agente e subagente** — cada sessão ganha uma mesa e uma cor; subagentes
   entram ligados ao agente principal, com o título da tarefa, e saem quando terminam.
 - **Estados honestos** — disponível, trabalhando, aguardando, finalizado, erro, desconectado,
@@ -87,14 +91,14 @@ personagem num escritório isométrico, para você entender tudo num relance.
 - **Modo demonstração** — um simulador que roda só no navegador, sempre identificado como
   **"MODO DEMONSTRAÇÃO — DADOS SIMULADOS"**. O site hospedado roda apenas o modo demonstração.
 - **Inglês e português (BR)** em toda a interface.
-- **Núcleo independente de provedor** — adaptadores para Codex, OpenCode, Gemini CLI e OpenClaw
-  estão no roadmap.
+- **Núcleo independente de provedor** — os adaptadores do Claude Code (hooks) e do OpenCode (plugin
+  nativo) estão implementados; Codex, Gemini CLI e OpenClaw estão no roadmap.
 
 ## Início rápido
 
-Requisitos: **Node.js >= 20.19**, **Git** e **Claude Code >= 2.1** para o modo ao vivo (o modo
-demonstração só precisa de um navegador com WebGL). Rodar os testes (`npm test`, `npm run check`)
-exige **Node.js 22.22.2+ ou 24.15+**.
+Requisitos: **Node.js >= 20.19**, **Git** e **Claude Code >= 2.1** ou **OpenCode >= 2.6** para o
+modo ao vivo (o modo demonstração só precisa de um navegador com WebGL). Rodar os testes
+(`npm test`, `npm run check`) exige **Node.js 22.22.2+ ou 24.15+**.
 
 ```bash
 git clone https://github.com/vitormenoli/agent-office-3d.git
@@ -106,6 +110,16 @@ npm start
 
 Depois abra uma **nova** sessão do Claude Code em qualquer projeto (`claude`). Seu agente entra no
 escritório.
+
+**Usa OpenCode?** O `npm run setup` também compila o app e cria `~/.agent-office-3d/config.json`
+(pule os hooks do Claude Code se você só usa OpenCode). Depois instale o plugin do OpenCode para
+todos os projetos, reinicie o OpenCode e abra uma sessão:
+
+```bash
+npm run opencode:install -- --scope user
+```
+
+Mais em [docs/opencode-integration.md](docs/opencode-integration.md).
 
 > **Windows:** tudo funciona no PowerShell, Windows Terminal e Git Bash. Se o PowerShell disser
 > `npm.ps1 cannot be loaded because running scripts is disabled`, use `npm.cmd` no lugar
@@ -151,7 +165,10 @@ Sem interação: `npm run setup -- --yes --scope project --project ../meu-app`.
 | `npm run hooks:status` | Onde os hooks estão instalados, caminho da config, se o serviço responde |
 | `npm run hooks:install` | Instala os hooks (`--scope user\|project`, `--project <pasta>`, `--yes`, `--dry-run`) |
 | `npm run hooks:uninstall` | Remove apenas os hooks do Agent Office, com backups |
-| `npm run uninstall` | Remove tudo o que o Agent Office instalou (`--purge-data` apaga também `~/.agent-office-3d`) |
+| `npm run opencode:install` | Instala o plugin do OpenCode (`--scope user\|project`, `--project <pasta>`, `--yes`, `--dry-run`) |
+| `npm run opencode:status` | Onde o plugin do OpenCode está instalado, se bate com este checkout, se o serviço responde |
+| `npm run opencode:uninstall` | Remove a pasta do plugin do OpenCode (outros plugins e sua config ficam) |
+| `npm run uninstall` | Remove tudo o que o Agent Office instalou: hooks e script do Claude Code, o plugin do OpenCode (pasta do usuário + projeto atual; `--purge-data` apaga também `~/.agent-office-3d`) |
 | `npm run simulate` | Envia eventos claramente **simulados** para um serviço em execução |
 | `npm test` · `npm run lint` · `npm run typecheck` | Verificações de qualidade |
 | `npm run build` · `npm run build:pages` | Build local (`dist/`) · build de demonstração para GitHub Pages (`dist-pages/`) |
@@ -198,6 +215,32 @@ permitidos e os envia para `http://127.0.0.1:4317/api/events/claude-code` com o 
 Detalhes completos (em inglês) em
 **[docs/claude-code-integration.md](docs/claude-code-integration.md)**.
 
+## Integração com OpenCode
+
+A integração com o OpenCode é um plugin pequeno (`integrations/opencode/`) que roda dentro do
+servidor **OpenCode >= 2.6**. Ele assina apenas eventos de ciclo de vida (`ctx.event.subscribe`) e
+registra os dois hooks de ferramenta (`tool.execute.before` / `tool.execute.after`) para saber o
+nome da ferramenta e o resultado. O plugin mantém só campos da whitelist e faz POST em
+`http://127.0.0.1:4317/api/events/opencode` com o seu token local; o adaptador do OpenCode no
+serviço revalida tudo antes de chegar ao motor. O `npm run opencode:install` copia o plugin para
+`<pasta de config>/plugins/agent-office-3d/` (ou para `.opencode/plugins/` de um projeto) — o
+OpenCode descobre o plugin sozinho, então **nenhum `opencode.json(c)` é editado**.
+
+| Evento do OpenCode | Estado |
+| --- | --- |
+| `session.created` (ou o primeiro evento de uma sessão existente) | disponível — um personagem ocupa uma mesa |
+| `session.inbox.delivered` | trabalhando |
+| `tool.execute.before` / `after` | trabalhando, mostra o nome da ferramenta; falhas mostram um selo vermelho rápido |
+| `permission.asked` / `permission.replied` | aguardando — precisa de você; concedida ou negada libera |
+| `session.execution.succeeded` | finalizado → disponível (subagentes concluídos saem) |
+| `session.execution.failed` | erro (categoria de máquina vinda de `error.type`) |
+| sessão filha (`parentID`, não é fork) | novo subagente ligado ao principal, com o tipo de agente e o título da tarefa |
+| `session.deleted`, `session.archived` | desconectado |
+| 5 min sem eventos enquanto trabalhava | desconhecido — nunca erro |
+
+A conversa opcional com o agente (tecla E) continua só para Claude Code. Detalhes completos (em
+inglês) em **[docs/opencode-integration.md](docs/opencode-integration.md)**.
+
 ## Modo demonstração
 
 Abra **[a demo hospedada](https://vitormenoli.github.io/agent-office-3d/)** ou, localmente,
@@ -214,10 +257,10 @@ GitHub Pages não tem backend e nunca se conecta a nada.
   transcrição e mensagens de erro brutas.
 - **Enviado apenas para `127.0.0.1`:** nome do evento, id da sessão, caminho da pasta do projeto (a
   interface mostra só o nome da pasta), id/tipo do subagente, nome e id de uso da ferramenta,
-  palavras de categoria (origem, motivo, tipo de notificação, modo de permissão), o indicador de
-  interrupção, o nome do modelo, o título da sessão se o Claude Code fornecer um (até 80
-  caracteres), o título da tarefa do subagente (até 100 caracteres) e uma categoria genérica de
-  erro.
+  palavras de categoria (origem, motivo, tipo de notificação, modo de permissão, ação/resposta de
+  permissão), o indicador de interrupção, o nome do modelo, o título da sessão se o provedor
+  fornecer um (até 80 caracteres), o título da tarefa do subagente (até 100 caracteres) e uma
+  categoria genérica de erro.
 - **Conversa com agentes (opcional, desligada por padrão):** quando você liga, as mensagens que
   você digita no escritório vão para o Claude Code (e dele para a Anthropic, como qualquer prompt
   digitado no terminal). Quem responde é uma cópia descartável e somente leitura da sessão do
@@ -262,7 +305,7 @@ e quais são as travas de segurança.
 ## Desinstalar
 
 ```bash
-npm run uninstall                  # remove os hooks do Agent Office (com backups) e o script do hook
+npm run uninstall                  # remove os hooks do Agent Office (com backups), o script do hook e o plugin do OpenCode
 npm run uninstall -- --purge-data  # apaga também ~/.agent-office-3d (config, token, backups)
 ```
 
@@ -308,7 +351,8 @@ Aprofundamento: [docs/architecture.md](docs/architecture.md) · adaptadores:
 
 - [x] Adaptador do Claude Code com subagentes, escritório 3D, modo demonstração, EN/PT-BR (v0.1)
 - [x] Primeira pessoa, ver como o agente, conversa opcional com uma cópia somente leitura (v0.2)
-- [ ] Suporte a OpenAI Codex e Google Antigravity, depois outros agentes
+- [x] Adaptador do OpenCode — monitoramento ao vivo com plugin nativo (eventos + hooks de ferramenta, subagentes, permissões)
+- [ ] Suporte a OpenAI Codex e Google Antigravity, depois outros agentes (conversa no OpenCode, Gemini CLI, OpenClaw)
 - [ ] Mais mapas: escritório futurista, casa, nave espacial
 - [ ] Andares por pasta, salas por projeto — sugestão de [@vellosuite](https://github.com/vellosuite) ([#9](https://github.com/vitormenoli/agent-office-3d/issues/9))
 

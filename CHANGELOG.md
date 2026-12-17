@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **OpenCode integration (live monitoring)** — an OpenCode 2.6+ V2 plugin
+  (`integrations/opencode/`) that runs inside the OpenCode server, subscribes to lifecycle events
+  (`ctx.event.subscribe`) and the tool hooks (`ctx.tool.hook`), resolves session/subagent metadata
+  (`ctx.session.get`) and POSTs sanitized payloads to `POST /api/events/opencode`. The new
+  OpenCode adapter (`server/adapters/opencode/`) validates everything again. Sessions, subagents
+  (child sessions with `parentID`, agent type and task title), tool calls, permission requests and
+  replies, forms, compaction, failures and interruption are mapped to the office states.
+  `npm run opencode:install | opencode:uninstall | opencode:status`
+  (`scripts/hooks-opencode.mjs`) copy/remove the three plugin files in a dedicated
+  `agent-office-3d` folder under an OpenCode `plugins/` directory (user or project scope) without
+  ever editing `opencode.json(c)`, with backups, dry-run, consent and an ownership check.
+  Docs: `docs/opencode-integration.md`.
+- New normalized event kind `permission.granted` (and `"opencode"` engine defaults: `oc-` short
+  id, "OpenCode" role): leaves `waiting` with an info activity entry when a pending permission is
+  allowed. OpenCode's `permission.replied` maps to `permission.granted` (`once` / `always`) or
+  `permission.denied` (`reject`). The engine also recognizes OpenCode's `subagent` / legacy
+  `task` launcher tools and adopts a subagent task title from `subagent.start` detail when no
+  tool call queued it.
+
+### Changed
+
+- `GET /api/chat` now includes `providers` (currently `['claude-code']`): the providers with an
+  implemented chat adapter (`server/chat/index.ts` `chatProviderIds`). The office hides **Talk**
+  and ignores **E** for live agents of other providers (OpenCode) instead of letting the chat fail
+  with `unsupported_provider`; demo mode and simulated agents keep their scripted answers.
+- `npm run uninstall` (`scripts/uninstall.mjs`) now also removes the OpenCode plugin folder(s)
+  (user config + current project) through `uninstallPlugin`; `--purge-data` still only runs when
+  nothing was left behind.
+- Landing page: the roadmap lists OpenCode under "Available today" (live monitoring) and the FAQ
+  and uninstall copy mention OpenCode and `opencode:*` commands; roadmap lead/tag updated to v0.2.
+- OpenCode plugin: bookkeeping (session metadata, started flags, caches and the dedupe sets for
+  stream events and tool calls) is now shared process-wide by every plugin instance loaded in one
+  OpenCode server. OpenCode loads one instance per project location and each receives the same
+  event stream, so with several project locations active the same event could be reported two or
+  three times (tripled activity entries and tool counts, duplicate `session.start`).
+
 ## [0.2.0] — 2026-12-15
 
 ### Added

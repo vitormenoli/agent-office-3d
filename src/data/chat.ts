@@ -32,6 +32,26 @@ export function resetChatInfo(): void {
   infoPromise = null;
 }
 
+/** Sanitized provider ids that can answer chat, from the GET /api/chat payload. */
+export function chatProvidersFrom(info: ChatInfo | null | undefined): string[] {
+  const list = info && Array.isArray(info.providers) ? info.providers : [];
+  return [...new Set(list.filter((p): p is string => typeof p === 'string'))];
+}
+
+/**
+ * Ask the local service which providers can answer chat and publish it to the store
+ * (the "Talk" button and the E key use it to skip agents that cannot answer, e.g. OpenCode).
+ * Never throws; keeps the previous list when the service is unreachable.
+ */
+export async function refreshChatProviders(): Promise<void> {
+  try {
+    const info = await getChatInfo();
+    useOfficeStore.getState().setChatProviders(chatProvidersFrom(info));
+  } catch {
+    // keep whatever was known before
+  }
+}
+
 let seq = 0;
 const newId = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`;
 

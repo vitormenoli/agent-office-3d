@@ -1,11 +1,11 @@
 # Privacy
 
 **Short version:** Agent Office 3D has no telemetry, no analytics, no accounts and no cloud. Data
-from Claude Code goes from a hook process on your machine to a service on your machine
-(`127.0.0.1`) and to a browser tab on your machine. Nothing is sent to the internet — not to the
-author, not to Anthropic, not to anyone.
+from Claude Code and OpenCode goes from a hook process or plugin on your machine to a service on
+your machine (`127.0.0.1`) and to a browser tab on your machine. Nothing is sent to the internet
+— not to the author, not to Anthropic, not to anyone.
 
-## What the hook reads and what it sends
+## What the hooks read and what they send
 
 Claude Code passes each hook a JSON document on stdin. That document can contain sensitive data
 (your prompt, tool inputs such as commands and file contents, tool outputs, the last assistant
@@ -43,6 +43,22 @@ With `"shareFileNames": true` in `~/.agent-office-3d/config.json`, the hook also
 name** (e.g. `app.ts`, never the folder) of files used by `Read`, `Edit`, `MultiEdit`, `Write`
 and `NotebookEdit`. It is **off** by default.
 
+### The OpenCode plugin
+
+The OpenCode integration is a plugin that runs inside your OpenCode server
+([`integrations/opencode/`](../integrations/opencode/)). It subscribes only to lifecycle events
+(never text or reasoning deltas) and registers the two tool hooks. It sends the same kind of
+whitelisted metadata as the Claude Code hook: `event`, `session_id`, `agent_id`/`agent_type`
+(subagents only), `cwd` (project folder path), `session_title` (cut at 80 chars), `model` (id),
+`tool_name`/`tool_use_id`, permission action names and replies (`once`/`always`/`reject`),
+`notification_type`, `is_interrupt`, `error_kind` (a coarse local classification for tool
+failures; OpenCode's machine category `error.type` for failed turns), and `tool_detail` (task
+`description` + agent type for the `subagent`/`task` tool, or a file **base name** with
+`shareFileNames`). Prompts, tool inputs (Code Mode code, commands, file contents, search
+patterns, URLs, MCP arguments), tool outputs, assistant messages, permission resource lists,
+form titles/answers and raw error messages/bodies never leave the plugin process. Details:
+[opencode-integration.md](opencode-integration.md#privacy-exactly-what-is-sent).
+
 ## What the service keeps
 
 - Agent state and a short activity list **in memory only**. Nothing is written to disk; stopping
@@ -71,15 +87,16 @@ and `NotebookEdit`. It is **off** by default.
 ## Costs
 
 Agent Office 3D is free and never calls an AI model, so it uses no AI tokens. Your Claude Code
-usage is billed by Anthropic exactly as it would be without Agent Office.
+and OpenCode usage is billed by your providers exactly as it would be without Agent Office.
 
 ## Verifying
 
 Everything above is in the source:
 
 - whitelist and sanitizing: [`integrations/claude-code/hook.mjs`](../integrations/claude-code/hook.mjs)
-  (`sanitizePayload`);
-- re-validation: [`server/adapters/claude-code/normalize.ts`](../server/adapters/claude-code/normalize.ts);
+  (`sanitizePayload`) and [`integrations/opencode/sanitize.ts`](../integrations/opencode/sanitize.ts);
+- re-validation: [`server/adapters/claude-code/normalize.ts`](../server/adapters/claude-code/normalize.ts)
+  and [`server/adapters/opencode/normalize.ts`](../server/adapters/opencode/normalize.ts);
 - tests with real, anonymized payloads: [`tests/`](../tests/).
 
 Run the hook by hand with `AGENT_OFFICE_DEBUG=1` to see what it does (diagnostics never include

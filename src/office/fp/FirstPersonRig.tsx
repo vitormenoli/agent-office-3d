@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { canChatWith } from '../../../shared/chat.ts';
 import { isTypingTarget } from '../../app/hooks.ts';
 import { useOfficeStore } from '../../state/store.ts';
 import { useScene } from '../runtime.ts';
@@ -155,7 +156,8 @@ export function FirstPersonRig() {
       }
       if (e.code === 'KeyE' && !e.repeat) {
         const target = st.viewMode === 'agentView' ? st.viewAgentKey : st.nearbyKey;
-        if (target) {
+        const targetAgent = target ? st.agents[target] : undefined;
+        if (target && targetAgent && canChatWith(targetAgent, st.connection.mode, st.chatProviders)) {
           e.preventDefault();
           keys.current.clear();
           st.openChat(target);

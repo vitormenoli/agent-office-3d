@@ -67,8 +67,11 @@ export type EngineChange =
 
 export type EngineListener = (change: EngineChange) => void;
 
-/** Tools that launch subagents in Claude Code ("Task" was the legacy name of "Agent"). */
-const SUBAGENT_TOOLS = new Set(['Agent', 'Task']);
+/**
+ * Tools that launch subagents: Claude Code "Agent" ("Task" was its legacy name) and OpenCode
+ * "subagent" (legacy "task").
+ */
+const SUBAGENT_TOOLS = new Set(['Agent', 'Task', 'subagent', 'task']);
 
 const WAITING_NOTIFICATIONS = new Set([
   'permission_prompt',
@@ -336,6 +339,11 @@ export class OfficeEngine {
         if (canChangeState && target.state === 'waiting') this.setState(target, 'working', 'permission.denied', ts);
         break;
 
+      case 'permission.granted':
+        // The user allowed a pending request: the agent is working again.
+        if (canChangeState && target.state === 'waiting') this.setState(target, 'working', 'permission.granted', ts);
+        break;
+
       case 'notification': {
         const nt = e.notificationType ?? 'unknown';
         params.type = nt;
@@ -384,6 +392,7 @@ export class OfficeEngine {
         break;
 
       case 'subagent.start':
+        if (e.detail && target.currentTask === undefined) target.currentTask = e.detail;
         if (canChangeState) this.setState(target, 'working', 'subagent.start', ts);
         break;
 
@@ -730,6 +739,8 @@ function shortProvider(p: string): string {
   switch (p) {
     case 'claude-code':
       return 'cc';
+    case 'opencode':
+      return 'oc';
     case 'demo':
       return 'demo';
     default:
@@ -741,6 +752,8 @@ function defaultRole(p: string): string {
   switch (p) {
     case 'claude-code':
       return 'Claude Code';
+    case 'opencode':
+      return 'OpenCode';
     case 'demo':
       return 'Demo agent';
     default:

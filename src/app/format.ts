@@ -72,7 +72,10 @@ export function activityText(t: TFn, lookup: Lookup, entry: Pick<ActivityEntry, 
   if (entry.kind === 'notification' && p.type !== undefined && lookup(`activity.notification.${p.type}`) !== undefined) {
     key = `activity.notification.${p.type}`;
   }
-  if ((entry.kind === 'permission.request' || entry.kind === 'permission.denied') && p.tool === undefined) {
+  if (
+    (entry.kind === 'permission.request' || entry.kind === 'permission.denied' || entry.kind === 'permission.granted') &&
+    p.tool === undefined
+  ) {
     key = `${key}.generic`;
   }
   const params: Record<string, string | number> = { tool: t('activity.someTool'), ...p };

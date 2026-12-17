@@ -20,7 +20,7 @@ const tPt = makeT('pt-BR');
 
 const KINDS: NormalizedEventKind[] = [
   'session.start', 'session.end', 'prompt.submit', 'tool.start', 'tool.end', 'tool.error',
-  'permission.request', 'permission.denied', 'notification', 'turn.stop', 'turn.error',
+  'permission.request', 'permission.denied', 'permission.granted', 'notification', 'turn.stop', 'turn.error',
   'subagent.start', 'subagent.stop', 'compact', 'task.created', 'task.completed',
 ];
 

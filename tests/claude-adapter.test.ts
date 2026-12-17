@@ -242,10 +242,10 @@ describe('privacy', () => {
 });
 
 describe('registry', () => {
-  it('exposes claude-code and stubs', () => {
+  it('exposes claude-code, opencode and stubs', () => {
     resetAdapters();
     expect(getAdapter('claude-code')).toBe(claudeCodeAdapter);
-    expect(listProviders()).toEqual(['claude-code']);
+    expect(listProviders()).toEqual(['claude-code', 'opencode']);
     const ids = listAdapters().map((a) => a.id);
     expect(ids).toEqual(expect.arrayContaining(['claude-code', 'codex', 'opencode', 'gemini-cli', 'openclaw']));
     expect(getAdapter('codex')).toBeUndefined();

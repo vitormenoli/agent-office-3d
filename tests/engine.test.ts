@@ -147,6 +147,54 @@ describe('OfficeEngine — waiting & notifications', () => {
     expect(main().stateReason).toBe('permission.denied');
   });
 
+  it('permission.granted releases a waiting agent (without touching a non-waiting one)', () => {
+    const { engine, main } = setup();
+    engine.ingest(ev('prompt.submit', T0));
+    engine.ingest(ev('permission.request', T0 + 1, { toolName: 'edit' }));
+    expect(main().state).toBe('waiting');
+    engine.ingest(ev('permission.granted', T0 + 2, { toolName: 'edit' }));
+    expect(main().state).toBe('working');
+    expect(main().stateReason).toBe('permission.granted');
+    expect(main().errorCount).toBe(0);
+    expect(engine.snapshot().activity[0]).toMatchObject({ kind: 'permission.granted', level: 'info', params: { tool: 'edit' } });
+    // a granted reply for a subagent that is not waiting changes nothing
+    engine.ingest(ev('permission.granted', T0 + 3, { toolName: 'edit' }));
+    expect(main().state).toBe('working');
+  });
+
+  it('subagent.start adopts the task title from detail when no tool call queued it', () => {
+    const { engine } = setup();
+    engine.ingest(ev('session.start', T0));
+    engine.ingest(ev('subagent.start', T0 + 10, { agentId: 'child-1', agentType: 'explore', detail: 'List files in directory' }));
+    const child = engine.getAgent(`${MAIN}:child-1`)!;
+    expect(child.currentTask).toBe('List files in directory');
+    expect(child.role).toBe('explore');
+    expect(child.state).toBe('working');
+  });
+
+  it('links lowercase subagent/task launcher calls (OpenCode) to the child by type, keeping the description', () => {
+    const { engine } = setup();
+    engine.ingest(ev('session.start', T0));
+    engine.ingest(ev('prompt.submit', T0 + 1));
+    engine.ingest(ev('tool.start', T0 + 2, { toolName: 'subagent', toolUseId: 'call_1', detail: 'List files in directory', subagentType: 'explore' }));
+    expect(engine.getAgent(MAIN)!.currentTool).toBe('subagent');
+    engine.ingest(ev('tool.end', T0 + 3, { toolName: 'subagent', toolUseId: 'call_1' }));
+    engine.ingest(ev('subagent.start', T0 + 4, { agentId: 'child-2', agentType: 'explore', detail: 'ignored when a launch matched' }));
+    const child = engine.getAgent(`${MAIN}:child-2`)!;
+    expect(child.currentTask).toBe('List files in directory');
+    expect(child.role).toBe('explore');
+    expect(engine.getAgent(MAIN)!.state).toBe('working');
+  });
+
+  it('uses provider-specific role and short id for OpenCode agents', () => {
+    const { engine } = setup();
+    engine.ingest({ provider: 'opencode', kind: 'session.start', ts: T0, sessionId: 'ses_abc12345', projectPath: '/work/oc-app' });
+    const a = engine.getAgent('opencode:ses_abc12345')!;
+    expect(a.role).toBe('OpenCode');
+    expect(a.shortId).toBe('oc-sesabc12');
+    expect(a.projectName).toBe('oc-app');
+  });
+
   it.each(['permission_prompt', 'elicitation_dialog', 'elicitation_url_dialog', 'agent_needs_input'])(
     'notification %s -> waiting',
     (nt) => {

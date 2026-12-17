@@ -36,6 +36,24 @@ export interface ChatInfo {
   token?: string;
   /** Why chat is off: 'disabled' (config) or 'remote' (--allow-remote never allows chat). */
   reason?: 'disabled' | 'remote';
+  /**
+   * Provider ids that have a working chat adapter on this service (e.g. 'claude-code');
+   * independent of `enabled`, so the office can hide "Talk" for agents that cannot answer.
+   */
+  providers?: string[];
+}
+
+/**
+ * Whether the office can chat with an agent: demo mode and simulated agents answer with a
+ * local script; a live agent needs a chat adapter for its provider (OpenCode has none yet).
+ */
+export function canChatWith(
+  agent: { provider: string; simulated?: boolean },
+  mode: 'live' | 'demo',
+  chatProviders: readonly string[],
+): boolean {
+  if (mode === 'demo' || agent.simulated === true) return true;
+  return chatProviders.includes(agent.provider);
 }
 
 export type ChatErrorCode =

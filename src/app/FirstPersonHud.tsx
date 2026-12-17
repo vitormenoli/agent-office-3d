@@ -3,6 +3,7 @@
  * crosshair, control hints, the "near an agent" prompt and the agent-view banner.
  * Pure DOM on top of the canvas; the 3D side lives in src/office/fp/*.
  */
+import { canChatWith } from '../../shared/chat.ts';
 import { useT } from '../i18n/index.ts';
 import { useOfficeStore } from '../state/store.ts';
 import { cx } from './ui.tsx';
@@ -46,6 +47,9 @@ export function FirstPersonHud() {
   const locked = useOfficeStore((s) => s.pointerLocked);
   const nearby = useOfficeStore((s) => (s.nearbyKey ? s.agents[s.nearbyKey] : undefined));
   const viewed = useOfficeStore((s) => (s.viewAgentKey ? s.agents[s.viewAgentKey] : undefined));
+  const connectionMode = useOfficeStore((s) => s.connection.mode);
+  const chatProviders = useOfficeStore((s) => s.chatProviders);
+  const canChat = nearby ? canChatWith(nearby, connectionMode, chatProviders) : false;
 
   if (viewMode === 'overview') return null;
 
@@ -80,9 +84,11 @@ export function FirstPersonHud() {
             {nearby.name}
           </span>
           <span className="flex items-center gap-3 rounded-lg bg-ink-950/75 px-3 py-1.5 font-mono text-xs text-ink-100">
-            <span className="flex items-center gap-1.5">
-              <Key>E</Key> {t('fp.hint.talk')}
-            </span>
+            {canChat && (
+              <span className="flex items-center gap-1.5">
+                <Key>E</Key> {t('fp.hint.talk')}
+              </span>
+            )}
             <span className="flex items-center gap-1.5">
               <Key>V</Key> {t('fp.hint.view')}
             </span>

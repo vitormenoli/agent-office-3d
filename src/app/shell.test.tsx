@@ -114,6 +114,36 @@ describe('DetailPanel', () => {
   });
 });
 
+describe('DetailPanel — Talk button availability', () => {
+  it('shows Talk for a Claude Code agent when the service supports chat', () => {
+    useOfficeStore.getState().setChatProviders(['claude-code']);
+    useOfficeStore.getState().select('c:s1');
+    render(<DetailPanel onClose={() => {}} />);
+    expect(button('Talk')).toBeDefined();
+  });
+
+  it('hides Talk for a live OpenCode agent (no chat adapter yet)', () => {
+    const oc = 'opencode:ses_1';
+    useOfficeStore.getState().setChatProviders(['claude-code']);
+    useOfficeStore.getState().upsertAgent(agent({ key: oc, provider: 'opencode', sessionId: 'ses_1', name: 'Aldo', shortId: 'oc-ses1' }));
+    useOfficeStore.getState().select(oc);
+    render(<DetailPanel onClose={() => {}} />);
+    expect([...container.querySelectorAll('button')].some((b) => b.textContent?.includes('Talk'))).toBe(false);
+    // Exact same check in Portuguese (button label 'Conversar').
+    act(() => useOfficeStore.getState().updateSettings({ locale: 'pt-BR' }));
+    expect(container.textContent).not.toContain('Conversar');
+  });
+
+  it('still shows Talk for simulated OpenCode agents and in demo mode (scripted answers)', () => {
+    const oc = 'opencode:ses_1';
+    useOfficeStore.getState().setChatProviders(['claude-code']);
+    useOfficeStore.getState().upsertAgent(agent({ key: oc, provider: 'opencode', sessionId: 'ses_1', name: 'Aldo', simulated: true }));
+    useOfficeStore.getState().select(oc);
+    render(<DetailPanel onClose={() => {}} />);
+    expect(button('Talk')).toBeDefined();
+  });
+});
+
 describe('Sidebar', () => {
   const rowFor = (name: string) => {
     const row = [...container.querySelectorAll<HTMLButtonElement>('button[aria-current], button[title^="Click to inspect"]')].find((b) =>

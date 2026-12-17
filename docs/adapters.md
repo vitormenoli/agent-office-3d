@@ -2,9 +2,8 @@
 
 Agent Office 3D is provider-agnostic: the office only understands `NormalizedEvent`s
 ([`shared/protocol.ts`](../shared/protocol.ts)). An **adapter** converts what a provider's
-integration POSTs to the local service into those events. Claude Code is the first (and, in v0.1,
-the only implemented) adapter; Codex, OpenCode, Gemini CLI and OpenClaw are registered as planned
-stubs.
+integration POSTs to the local service into those events. Claude Code was the first adapter;
+OpenCode is implemented as well. Codex, Gemini CLI and OpenClaw are registered as planned stubs.
 
 ## Contract
 
@@ -75,7 +74,38 @@ Sanitized payload fields (what the simulator `scripts/simulate-events.mjs` also 
 `source`, `reason`, `notification_type`, `permission_mode`, `is_interrupt`, `model`,
 `session_title`, `error_kind`, `tool_detail { description, subagent_type, file }`.
 
-## Adding a provider (Codex, OpenCode, Gemini CLI, OpenClaw, …)
+## The OpenCode adapter
+
+- Integration: [`integrations/opencode/`](../integrations/opencode/) — an OpenCode V2 server
+  plugin (`index.ts`, plus `config.ts` and `sanitize.ts`). It listens to a fixed list of
+  `ctx.event.subscribe` types and to the `ctx.tool.hook("execute.before"/"execute.after")` hooks
+  (tool events on the stream do not carry the tool name), and POSTs to
+  `http://127.0.0.1:<port>/api/events/opencode`. See
+  [opencode-integration.md](opencode-integration.md).
+- Adapter: [`server/adapters/opencode/normalize.ts`](../server/adapters/opencode/normalize.ts)
+  (`OPENCODE_EVENT_MAP`, `OPENCODE_PERMISSION_REPLIES`).
+- Installer: [`scripts/hooks-opencode.mjs`](../scripts/hooks-opencode.mjs) (`npm run
+  opencode:install | opencode:uninstall | opencode:status`) copies the three plugin files into
+  `<config dir>/plugins/agent-office-3d/` (user scope) or
+  `<project>/.opencode/plugins/agent-office-3d/` (project scope). It never edits
+  `opencode.json(c)`.
+- Tests: `tests/opencode-adapter.test.ts` (validation, mapping, privacy, replay of a captured
+  session), `tests/opencode-plugin.test.ts` (plugin wiring, session/subagent bookkeeping,
+  dedupe, real HTTP POST), `tests/opencode-installer.test.ts`.
+- Docs: [opencode-integration.md](opencode-integration.md).
+- Chat: no `AgentChatAdapter` for OpenCode yet. `GET /api/chat` includes
+  `providers: ['claude-code']` (`server/chat/index.ts` `chatProviderIds`), and the office hides
+  **Talk** for live agents of providers without a chat adapter.
+
+Payload fields: `event` (one of `session.start`, `session.end`, `prompt.submit`, `tool.start`,
+`tool.end`, `tool.error`, `permission.request`, `permission.replied`, `notification`, `turn.stop`,
+`turn.error`, `subagent.start`, `subagent.stop`, `compact`), `session_id`, `agent_id`,
+`agent_type`, `cwd`, `session_title`, `model`, `tool_name`, `tool_use_id`, `reply` (`once` |
+`always` | `reject`), `reason`, `notification_type`, `is_interrupt`, `error_kind`, `tool_detail {
+description, subagent_type, file }`. `permission.replied` maps to `permission.granted` (once /
+always) or `permission.denied` (reject).
+
+## Adding a provider (Codex, Gemini CLI, OpenClaw, …)
 
 1. **Find the event source.** Hooks/plugins/event streams the tool exposes (e.g. a hooks config,
    a plugin API, a JSON event log). Prefer push (hooks) over polling files.
@@ -86,7 +116,7 @@ Sanitized payload fields (what the simulator `scripts/simulate-events.mjs` also 
    never-fail rules: exit 0, no stdout, short timeouts, swallow errors).
 3. **Write the adapter** in `server/adapters/<provider>/normalize.ts` + `index.ts`, exporting a
    `ProviderAdapter` with `implemented: true`. Map the provider's lifecycle to:
-   `session.start/end`, `prompt.submit`, `tool.start/end/error`, `permission.request/denied`,
+   `session.start/end`, `prompt.submit`, `tool.start/end/error`, `permission.request/denied/granted`,
    `notification`, `turn.stop/error`, `subagent.start/stop`, `compact`, `task.created/completed`.
 4. **Register it** in `server/adapters/index.ts`: import it and replace the stub in
    `server/adapters/stubs.ts` (remove it from `plannedAdapters`), then call `registerAdapter`.

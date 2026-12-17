@@ -4,8 +4,8 @@ import { ADAPTER_REQUEST_URL, ISSUES_URL } from './links.ts';
 import { buttonClass, cx, ExternalLink, Reveal, Section, Tag } from './ui.tsx';
 
 const COLUMNS = [
-  { id: 'now', tone: 'brand' as const, items: ['claude', 'office', 'states', 'demo', 'privacy', 'i18n'] },
-  { id: 'next', tone: 'muted' as const, items: ['codex', 'opencode', 'gemini', 'openclaw'] },
+  { id: 'now', tone: 'brand' as const, items: ['claude', 'opencode', 'office', 'states', 'demo', 'privacy', 'i18n'] },
+  { id: 'next', tone: 'muted' as const, items: ['codex', 'gemini', 'openclaw'] },
   { id: 'later', tone: 'muted' as const, items: ['layouts', 'characters', 'replay', 'notifications', 'stats'] },
 ];
 

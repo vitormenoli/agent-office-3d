@@ -19,11 +19,14 @@ come from the community are credited here with the author's handle.
 
 ### More agents
 
+- [x] **OpenCode** — live monitoring through a native OpenCode 2.6+ plugin (lifecycle events +
+  tool hooks: sessions, subagents, permissions, forms, compaction) with its own installer
+  (`npm run opencode:install`). An OpenCode **chat** adapter is still open.
 - [ ] **OpenAI Codex** — show Codex CLI sessions in the office (event adapter + chat adapter).
 - [ ] **Google Antigravity** — same, for Antigravity agents.
-- [ ] **Other agents** — OpenCode, Gemini CLI, OpenClaw… The seams already exist:
-  `server/adapters/` (events) and `server/chat/` (`AgentChatAdapter`, chat). The Codex and
-  Antigravity chat adapters are registered as *not implemented* stubs.
+- [ ] **Other agents** — Gemini CLI, OpenClaw… The seams already exist: `server/adapters/`
+  (events) and `server/chat/` (`AgentChatAdapter`, chat). The Codex and Antigravity chat adapters
+  are registered as *not implemented* stubs.
 
 ### More maps
 

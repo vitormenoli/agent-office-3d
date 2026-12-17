@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { goToLanding, IS_PAGES_BUILD } from '../Router.tsx';
+import { refreshChatProviders, resetChatInfo } from '../data/chat.ts';
 import { useDataSource } from '../data/useDataSource.ts';
 import { useT } from '../i18n/index.ts';
 import OfficeCanvas from '../office/OfficeCanvas.tsx';
@@ -70,6 +71,15 @@ export default function OfficeApp({ mode }: { mode: DataMode }) {
   useEffect(() => {
     if (status === 'open') setOfflineDismissed(false);
   }, [status]);
+
+  // On every live connection (re)open: refresh which providers can answer chat. The chat token
+  // is per service run, so drop the cached info first and fetch it again.
+  const liveOpen = mode === 'live' && status === 'open';
+  useEffect(() => {
+    if (!liveOpen) return;
+    resetChatInfo();
+    void refreshChatProviders();
+  }, [liveOpen]);
 
   useEffect(() => {
     document.documentElement.lang = locale;

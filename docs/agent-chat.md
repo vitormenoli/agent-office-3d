@@ -76,4 +76,9 @@ task titles, file **names** only with `shareFileNames`, never commands or file c
 
 The chat goes through a small adapter interface (`server/chat/types.ts`, `AgentChatAdapter`).
 Only Claude Code is implemented; OpenAI Codex and Google Antigravity are registered as
-*not implemented* stubs. See [ROADMAP.md](../ROADMAP.md).
+*not implemented* stubs, and OpenCode (live monitoring) has no chat adapter yet.
+
+`GET /api/chat` reports which providers can answer (`providers: ['claude-code']`, independent of
+`enabled`). The office hides the **Talk** button and ignores **E** for live agents of any other
+provider, so an OpenCode character never opens a chat that would fail. Demo mode and simulated
+agents keep their scripted answers. See [ROADMAP.md](../ROADMAP.md).

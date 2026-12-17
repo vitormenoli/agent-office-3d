@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { canChatWith } from '../../shared/chat.ts';
 import type { AgentSnapshot } from '../../shared/protocol.ts';
 import { useT } from '../i18n/index.ts';
 import { useOfficeStore } from '../state/store.ts';
@@ -16,6 +17,8 @@ export function DetailPanel({ onClose }: { onClose: () => void }) {
   const follow = useOfficeStore((s) => s.follow);
   const select = useOfficeStore((s) => s.select);
   const focusCamera = useOfficeStore((s) => s.focus);
+  const chatProviders = useOfficeStore((s) => s.chatProviders);
+  const connectionMode = useOfficeStore((s) => s.connection.mode);
   const stale = useStaleLive();
   const now = useNow(1000);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -35,6 +38,8 @@ export function DetailPanel({ onClose }: { onClose: () => void }) {
 
   if (!agent) return null;
   const following = followKey === agent.key;
+  // Demo/simulated agents answer with a script; a live agent needs a chat adapter (Claude Code).
+  const canChat = canChatWith(agent, connectionMode, chatProviders);
 
   /**
    * "Focus" = frame the agent once with the camera (store camera command 'focus').
@@ -116,14 +121,16 @@ export function DetailPanel({ onClose }: { onClose: () => void }) {
           <IconFocus size={15} />
           {t('app.detail.focus')}
         </button>
-        <button
-          type="button"
-          onClick={() => useOfficeStore.getState().openChat(agent.key)}
-          title={t('chat.open.title')}
-          className="inline-flex items-center justify-center gap-1.5 rounded-md border border-ink-700 px-2.5 py-1.5 text-sm text-ink-200 hover:border-ink-500 hover:text-ink-100"
-        >
-          {t('chat.open')}
-        </button>
+        {canChat && (
+          <button
+            type="button"
+            onClick={() => useOfficeStore.getState().openChat(agent.key)}
+            title={t('chat.open.title')}
+            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-ink-700 px-2.5 py-1.5 text-sm text-ink-200 hover:border-ink-500 hover:text-ink-100"
+          >
+            {t('chat.open')}
+          </button>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
