@@ -22,6 +22,8 @@ import {
   type NormalizedEvent,
   type OfficeSnapshot,
 } from './protocol.ts';
+import type { CrewMember } from './crew.ts';
+import { CrewRoster } from './roster.ts';
 
 export interface EngineOptions {
   /** Main agent: how long the "done" celebration lasts before going back to "available". */
@@ -45,6 +47,16 @@ export interface EngineOptions {
   maxActivity: number;
   maxRecentPerAgent: number;
   deskCount: number;
+  /**
+   * Fixed identities by real agent type; other types get a generated one. When not empty the
+   * office runs in crew mode: every member is always present (kind 'crew', see roster.ts).
+   */
+  crew?: ReadonlyMap<string, CrewMember>;
+  /**
+   * Crew mode: how long a member shows "done" after an instance finished normally.
+   * PROVISIONAL: 3 minutes is a technical choice not yet validated by the owner (docs/crew.md).
+   */
+  crewDoneHoldMs: number;
 }
 
 export const DEFAULT_ENGINE_OPTIONS: EngineOptions = {
@@ -58,6 +70,7 @@ export const DEFAULT_ENGINE_OPTIONS: EngineOptions = {
   maxActivity: 300,
   maxRecentPerAgent: 25,
   deskCount: DESK_COUNT,
+  crewDoneHoldMs: 3 * 60_000,
 };
 
 export type EngineChange =
@@ -141,10 +154,24 @@ export class OfficeEngine {
   private waitingForChild = new Map<string, string>();
   private seq = 0;
   private now: () => number;
+  /** Crew mode only: the fixed crew members, derived from real subagent instances. */
+  private roster: CrewRoster | null = null;
 
   constructor(options: Partial<EngineOptions> = {}, now: () => number = () => Date.now()) {
     this.options = { ...DEFAULT_ENGINE_OPTIONS, ...options };
     this.now = now;
+    if (this.options.crew && this.options.crew.size > 0) {
+      this.roster = new CrewRoster(this.options.crew, (c) => this.broadcast(c), now, {
+        doneHoldMs: this.options.crewDoneHoldMs,
+        maxRecent: this.options.maxRecentPerAgent,
+        deskCount: this.options.deskCount,
+      });
+    }
+  }
+
+  /** True when the office shows a fixed crew. */
+  get crewMode(): boolean {
+    return this.roster !== null && this.roster.size > 0;
   }
 
   subscribe(listener: EngineListener): () => void {
@@ -154,14 +181,14 @@ export class OfficeEngine {
 
   snapshot(): OfficeSnapshot {
     return {
-      agents: [...this.agents.values()].map((a) => ({ ...a, recent: [...a.recent] })),
+      agents: [...(this.roster?.agents() ?? []), ...[...this.agents.values()].map((a) => ({ ...a, recent: [...a.recent] }))],
       activity: [...this.activity],
       serverTime: this.now(),
     };
   }
 
   getAgent(key: string): AgentSnapshot | undefined {
-    return this.agents.get(key);
+    return this.agents.get(key) ?? this.roster?.get(key);
   }
 
   get size(): number {
@@ -175,6 +202,7 @@ export class OfficeEngine {
     this.pendingSubagents.clear();
     this.subagentMeta.clear();
     this.waitingForChild.clear();
+    this.roster?.reset();
   }
 
   /* ------------------------------------------------------------------------ */
@@ -480,12 +508,19 @@ export class OfficeEngine {
       any = true;
     }
     if (this.assignFreeDesks()) any = true;
+    if (this.roster?.tick(now)) any = true;
     return any;
   }
 
   /* ------------------------------------------------------------------------ */
 
   private emit(change: EngineChange): void {
+    this.broadcast(change);
+    // The roster derives the crew from these changes and broadcasts its own upserts.
+    this.roster?.observe(change);
+  }
+
+  private broadcast(change: EngineChange): void {
     for (const l of this.listeners) {
       try {
         l(change);
@@ -636,6 +671,9 @@ export class OfficeEngine {
     const pending = idx >= 0 ? queue.splice(idx, 1)[0] : undefined;
     this.subagentMeta.set(key, { claimed: pending !== undefined, launchToolUseId: pending?.toolUseId, agentType: e.agentType });
 
+    const crewId = e.agentType ?? pending?.subagentType;
+    const member = crewId !== undefined ? this.options.crew?.get(crewId) : undefined;
+
     a = {
       key,
       provider: e.provider,
@@ -644,9 +682,11 @@ export class OfficeEngine {
       agentId: e.agentId,
       parentKey: main.key,
       shortId: `sa-${(e.agentId ?? '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8)}`,
-      name: e.agentName || this.pickName(key),
+      name: e.agentName || member?.name || this.pickName(key),
       role: e.agentRole || e.agentType || pending?.subagentType || 'subagent',
-      color: this.pickColor(key),
+      color: member?.color ?? this.pickColor(key),
+      look: member?.look,
+      crewId: member ? crewId : undefined,
       deskIndex: this.pickDesk(),
       state: 'unknown',
       stateSince: 0,
@@ -667,7 +707,8 @@ export class OfficeEngine {
 
   private pickDesk(): number {
     const used = new Set([...this.agents.values()].map((a) => a.deskIndex));
-    for (let i = 0; i < this.options.deskCount; i++) if (!used.has(i)) return i;
+    // Crew mode: the first desks belong to the crew members.
+    for (let i = this.roster?.size ?? 0; i < this.options.deskCount; i++) if (!used.has(i)) return i;
     return -1;
   }
 
@@ -710,6 +751,7 @@ export class OfficeEngine {
       messageKey: `activity.${e.kind}`,
       params: Object.keys(params).length ? params : undefined,
       simulated: e.simulated || undefined,
+      crewId: a.crewId,
     };
   }
 

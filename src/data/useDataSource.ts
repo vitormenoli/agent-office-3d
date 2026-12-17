@@ -23,6 +23,7 @@ export function useDataSource(mode: DataMode): void {
       lastMessageAt: undefined,
       serverVersion: undefined,
       providers: [],
+      branding: undefined,
     });
 
     if (mode === 'demo') {

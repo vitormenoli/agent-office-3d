@@ -238,6 +238,8 @@ one). See [docs/agent-chat.md](docs/agent-chat.md) for exactly what runs and the
 `shareFileNames: true` (opt-in) also sends the **base name** of files touched by `Read`, `Edit`,
 `MultiEdit`, `Write` and `NotebookEdit` (e.g. `app.ts`, never the folder).
 
+Fixed names, looks and the office sign for your own subagents: [docs/crew.md](docs/crew.md).
+
 | Environment variable | Effect |
 | --- | --- |
 | `AGENT_OFFICE_PORT` | Override the port (hook and service — set it where Claude Code is launched too) |

@@ -11,6 +11,8 @@
  * It must stay free of Node.js and DOM APIs so it can run everywhere.
  */
 
+import type { CrewLook, CrewStatus, OfficeBranding } from './crew.ts';
+
 export const PROTOCOL_VERSION = 1;
 
 /** Providers. Only 'claude-code' is implemented in v0.1; the rest are reserved for future adapters. */
@@ -118,9 +120,16 @@ export interface ActivityEntry {
   /** Interpolation params for messageKey (tool name, detail...). */
   params?: Record<string, string | number>;
   simulated?: boolean;
+  /** Crew member (real agent type in the crew file) that produced this entry. */
+  crewId?: string;
 }
 
-export type AgentKind = 'main' | 'subagent';
+/**
+ * - main:     a provider session (Claude Code session)
+ * - subagent: one running instance of a subagent
+ * - crew:     a fixed crew member (crew file), always present, aggregating its real instances
+ */
+export type AgentKind = 'main' | 'subagent' | 'crew';
 
 export interface AgentSnapshot {
   /** Unique key: `${provider}:${sessionId}` for main agents, `${provider}:${sessionId}:${agentId}` for subagents. */
@@ -138,6 +147,12 @@ export interface AgentSnapshot {
   role?: string;
   /** Hex color "#rrggbb", deterministic per key. */
   color: string;
+  /** Fixed character design when the agent type is in the crew file. */
+  look?: CrewLook;
+  /** Subagent instance of a crew member: the crew member id (its real agent type). */
+  crewId?: string;
+  /** kind 'crew' only: aggregate of the member's real instances. */
+  crew?: CrewStatus;
   /** Desk index in the office (0..DESK_COUNT-1) or -1 when no desk is free (lounge). */
   deskIndex: number;
   state: AgentState;
@@ -177,6 +192,8 @@ export type ServerMessage =
       serverVersion: string;
       /** Providers with an active adapter on this server. */
       providers: ProviderId[];
+      /** Office sign from the crew file, when there is one. */
+      branding?: OfficeBranding;
       snapshot: OfficeSnapshot;
     }
   | { type: 'agent.upsert'; agent: AgentSnapshot }

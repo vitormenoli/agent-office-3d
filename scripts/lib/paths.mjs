@@ -3,6 +3,7 @@
 //
 // Data directory: $AGENT_OFFICE_HOME or ~/.agent-office-3d
 //   config.json   { version, host, port, token }   (token authenticates hook -> service)
+//   crew.json     optional { sign, agents } fixed identities (see scripts/crew.mjs)
 //   bin/          copied hook scripts referenced by Claude Code settings
 //   backups/      timestamped backups of every settings file we modify
 import fs from 'node:fs';
@@ -25,6 +26,10 @@ export function dataDir() {
 
 export function configPath() {
   return path.join(dataDir(), 'config.json');
+}
+
+export function crewPath() {
+  return path.join(dataDir(), 'crew.json');
 }
 
 export function binDir() {

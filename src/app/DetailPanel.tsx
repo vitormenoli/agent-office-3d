@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { AgentSnapshot } from '../../shared/protocol.ts';
 import { useT } from '../i18n/index.ts';
 import { useOfficeStore } from '../state/store.ts';
-import { activityText, formatAgo, formatClock, formatElapsed, labelFor, reasonLabel, shortSession } from './format.ts';
+import { activityText, agentName, formatAgo, formatClock, formatElapsed, labelFor, reasonLabel, shortSession } from './format.ts';
 import { useNow, useRestoreFocus, useStaleLive } from './hooks.ts';
 import { lookupMessage } from './messages.ts';
 import { IconClose, IconFocus, IconFollow } from './icons.tsx';
@@ -35,6 +35,12 @@ export function DetailPanel({ onClose }: { onClose: () => void }) {
 
   if (!agent) return null;
   const following = followKey === agent.key;
+  const isCrew = agent.kind === 'crew';
+  // Crew mode: only crew members are in the room, so only they can be framed by the camera.
+  const crewMode = Object.values(agents).some((a) => a.kind === 'crew');
+  const inRoom = !crewMode || isCrew;
+  const kindLabel = isCrew ? t('app.crew.member') : agent.kind === 'subagent' ? t('app.detail.subagent') : t('app.detail.mainAgent');
+  const ended = agent.crew?.lastEnded;
 
   /**
    * "Focus" = frame the agent once with the camera (store camera command 'focus').
@@ -67,17 +73,17 @@ export function DetailPanel({ onClose }: { onClose: () => void }) {
     >
       <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-ink-600 sm:hidden" aria-hidden="true" />
       <header className="flex items-start gap-3 border-b border-ink-700 p-4">
-        <Avatar name={agent.name} color={agent.color} size="lg" dim={agent.state === 'disconnected'} />
+        <Avatar name={agentName(t, agent, crewMode)} color={agent.color} size="lg" dim={agent.state === 'disconnected'} />
         <div className="min-w-0 flex-1">
           <h2 id="agent-detail-title" ref={headingRef} tabIndex={-1} className="truncate text-base font-semibold text-ink-100 outline-none">
-            {agent.name}
+            {agentName(t, agent, crewMode)}
           </h2>
           <p className="truncate text-xs text-ink-300">
-            {agent.role ?? (agent.kind === 'subagent' ? t('app.detail.subagent') : t('app.detail.mainAgent'))}
+            {agent.crew?.title ?? agent.role ?? kindLabel}
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <StateBadge state={agent.state} />
-            <Tag>{agent.kind === 'subagent' ? t('app.detail.subagent') : t('app.detail.mainAgent')}</Tag>
+            <Tag>{kindLabel}</Tag>
             {agent.simulated && <Tag tone="demo">{t('app.activity.simulated')}</Tag>}
           </div>
         </div>
@@ -95,27 +101,31 @@ export function DetailPanel({ onClose }: { onClose: () => void }) {
       {stale && <StaleHint className="border-b border-ink-700 px-4 py-2" />}
 
       <div className="flex gap-2 border-b border-ink-700 px-4 py-3">
-        <button
-          type="button"
-          onClick={toggleFollow}
-          aria-pressed={following}
-          className={cx(
-            'inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm transition-colors',
-            following ? 'border-brand bg-brand text-ink-950' : 'border-brand/50 text-brand hover:bg-brand/10',
-          )}
-        >
-          <IconFollow size={15} />
-          {following ? t('app.detail.following') : t('app.detail.follow')}
-        </button>
-        <button
-          type="button"
-          onClick={focus}
-          title={t('app.detail.focusHint')}
-          className="inline-flex items-center justify-center gap-1.5 rounded-md border border-ink-700 px-2.5 py-1.5 text-sm text-ink-200 hover:border-ink-500 hover:text-ink-100"
-        >
-          <IconFocus size={15} />
-          {t('app.detail.focus')}
-        </button>
+        {inRoom && (
+          <>
+            <button
+              type="button"
+              onClick={toggleFollow}
+              aria-pressed={following}
+              className={cx(
+                'inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm transition-colors',
+                following ? 'border-brand bg-brand text-ink-950' : 'border-brand/50 text-brand hover:bg-brand/10',
+              )}
+            >
+              <IconFollow size={15} />
+              {following ? t('app.detail.following') : t('app.detail.follow')}
+            </button>
+            <button
+              type="button"
+              onClick={focus}
+              title={t('app.detail.focusHint')}
+              className="inline-flex items-center justify-center gap-1.5 rounded-md border border-ink-700 px-2.5 py-1.5 text-sm text-ink-200 hover:border-ink-500 hover:text-ink-100"
+            >
+              <IconFocus size={15} />
+              {t('app.detail.focus')}
+            </button>
+          </>
+        )}
         <button
           type="button"
           onClick={() => useOfficeStore.getState().openChat(agent.key)}
@@ -137,6 +147,32 @@ export function DetailPanel({ onClose }: { onClose: () => void }) {
               {agent.stateSince ? t('app.detail.since', { time: formatElapsed(now - agent.stateSince) }) : '—'}
             </span>
           </Field>
+
+          {agent.crew && (
+            <>
+              <Field label={t('app.crew.technicalRole')}>
+                <span className="text-ink-100">{agent.role}</span>
+              </Field>
+              <Field label={t('app.crew.instances')}>
+                <span className="font-mono text-xs text-ink-100">{agent.crew.instances}</span>
+              </Field>
+              <Field label={t('app.crew.completed')}>
+                <span className="font-mono text-xs text-ink-100">{agent.crew.tasksCompleted}</span>
+              </Field>
+              <Field label={t('app.crew.lastEnded')}>
+                {ended ? (
+                  <>
+                    <span className="text-ink-100">{ended.task ?? t('app.detail.none')}</span>
+                    <span className="block font-mono text-[11px] text-ink-400" title={formatClock(ended.ts)}>
+                      {t(`app.crew.outcome.${ended.outcome}`)} · {formatClock(ended.ts)} ({formatAgo(t, ended.ts, now)})
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-ink-400">{t('app.detail.none')}</span>
+                )}
+              </Field>
+            </>
+          )}
 
           <Field label={t('app.detail.id')}>
             <span className="flex items-center gap-2">
@@ -173,14 +209,14 @@ export function DetailPanel({ onClose }: { onClose: () => void }) {
             </span>
           </Field>
 
-          <Field label={t('app.detail.session')}>
+          {!isCrew && <Field label={t('app.detail.session')}>
             <span className="flex items-center gap-2">
               <code className="font-mono text-xs text-ink-100" title={agent.sessionId}>
                 {shortSession(agent.sessionId)}
               </code>
               <CopyButton text={agent.sessionId} label={t('app.detail.copySession')} />
             </span>
-          </Field>
+          </Field>}
 
           <Field label={t('app.detail.desk')}>
             <span className="font-mono text-xs text-ink-100">
@@ -286,15 +322,17 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function AgentLink({ agent, onClick }: { agent: AgentSnapshot; onClick: () => void }) {
   const t = useT();
+  const crewMode = useOfficeStore((s) => Object.values(s.agents).some((a) => a.kind === 'crew'));
+  const name = agentName(t, agent, crewMode);
   return (
     <button
       type="button"
       onClick={onClick}
       className="flex w-full min-w-0 items-center gap-2 rounded border border-ink-700 px-2 py-1 text-left hover:border-ink-500"
     >
-      <Avatar name={agent.name} color={agent.color} size="sm" dim={agent.state === 'disconnected'} />
+      <Avatar name={name} color={agent.color} size="sm" dim={agent.state === 'disconnected'} />
       <span className="min-w-0 flex-1 truncate text-xs text-ink-100">
-        {agent.name} <span className="font-mono text-ink-400">{agent.shortId}</span>
+        {name} <span className="font-mono text-ink-400">{agent.shortId}</span>
       </span>
       <StateDot state={agent.state} />
       <span className="sr-only">{t(`state.${agent.state}`)}</span>

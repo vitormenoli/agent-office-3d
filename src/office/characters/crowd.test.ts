@@ -40,6 +40,16 @@ describe('Crowd simulation', () => {
     expect(Math.hypot(s.x - DESKS[3].seat.x, s.z - DESKS[3].seat.z)).toBeLessThan(0.1);
   });
 
+  it('keeps an available crew member seated at its own desk (no wandering)', () => {
+    const crowd = new Crowd(grid);
+    crowd.sync([{ key: 'crew:a', state: 'available', deskIndex: 2, kind: 'crew' }]);
+    const s = crowd.get('crew:a')!;
+    run(crowd, 60);
+    expect(s.activity).toBe('relax');
+    expect(s.sit).toBe(1);
+    expect(Math.hypot(s.x - DESKS[2].seat.x, s.z - DESKS[2].seat.z)).toBeLessThan(0.1);
+  });
+
   it('walks a new working agent from the door to its desk and sits down to type', () => {
     const crowd = freshCrowd();
     crowd.sync([agent('a', 'working', 7)]);

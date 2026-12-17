@@ -5,6 +5,7 @@
  *  - the app shell (src/app/*): reads everything, dispatches UI actions
  */
 import { create } from 'zustand';
+import type { OfficeBranding } from '../../shared/crew.ts';
 import type { ActivityEntry, AgentSnapshot, OfficeSnapshot, ProviderId } from '../../shared/protocol.ts';
 
 export type DataMode = 'live' | 'demo';
@@ -22,6 +23,8 @@ export interface ConnectionInfo {
   attempts: number;
   serverVersion?: string;
   providers: ProviderId[];
+  /** Office sign sent by the service (live mode only). */
+  branding?: OfficeBranding;
 }
 
 export interface Settings {

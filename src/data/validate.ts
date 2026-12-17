@@ -14,6 +14,8 @@ import {
   type ServerMessage,
 } from '../../shared/protocol.ts';
 
+import { isCrewLook, parseBranding, parseCrewStatus } from '../../shared/crew.ts';
+
 type Obj = Record<string, unknown>;
 
 const LEVELS: readonly ActivityLevel[] = ['info', 'success', 'warning', 'error'];
@@ -60,6 +62,7 @@ export function sanitizeActivity(raw: unknown): ActivityEntry | null {
     messageKey,
     params,
     simulated: raw.simulated === true ? true : undefined,
+    crewId: str(raw.crewId),
   };
 }
 
@@ -69,7 +72,9 @@ export function sanitizeAgent(raw: unknown): AgentSnapshot | null {
   const sessionId = str(raw.sessionId);
   const state = raw.state as AgentSnapshot['state'];
   if (!key || !sessionId || !AGENT_STATES.includes(state)) return null;
-  const kind: AgentSnapshot['kind'] = raw.kind === 'subagent' ? 'subagent' : 'main';
+  const kind: AgentSnapshot['kind'] = raw.kind === 'subagent' || raw.kind === 'crew' ? raw.kind : 'main';
+  const crew = kind === 'crew' ? parseCrewStatus(raw.crew) : undefined;
+  if (kind === 'crew' && !crew) return null;
   const provider = PROVIDERS.includes(raw.provider as ProviderId) ? (raw.provider as ProviderId) : 'claude-code';
   const recent = Array.isArray(raw.recent)
     ? raw.recent.map(sanitizeActivity).filter((e): e is ActivityEntry => e !== null)
@@ -89,6 +94,9 @@ export function sanitizeAgent(raw: unknown): AgentSnapshot | null {
     name: str(raw.name) ?? '?',
     role: str(raw.role),
     color: HEX_COLOR.test(str(raw.color) ?? '') ? (raw.color as string) : '#77DD77',
+    look: isCrewLook(raw.look) ? raw.look : undefined,
+    crewId: kind === 'subagent' ? str(raw.crewId) : undefined,
+    crew,
     deskIndex: Number.isInteger(raw.deskIndex) ? (raw.deskIndex as number) : -1,
     state,
     stateSince: num(raw.stateSince) ?? 0,
@@ -141,6 +149,7 @@ export function parseServerMessage(data: unknown): ServerMessage | null {
         protocol: num(raw.protocol) ?? 0,
         serverVersion: str(raw.serverVersion) ?? '',
         providers,
+        branding: parseBranding(raw.branding),
         snapshot,
       };
     }

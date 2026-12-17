@@ -6,6 +6,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
 import { PROTOCOL_VERSION, type ProviderId, type ServerMessage } from '../../shared/protocol.ts';
+import type { OfficeBranding } from '../../shared/crew.ts';
 import type { OfficeEngine } from '../../shared/engine.ts';
 import type { Logger } from './log.ts';
 
@@ -20,6 +21,7 @@ export interface WsHubOptions {
   serverVersion: string;
   providers: () => ProviderId[];
   logger: Logger;
+  branding?: OfficeBranding;
   heartbeatMs?: number;
 }
 
@@ -93,6 +95,7 @@ export function createWsHub(opts: WsHubOptions): WsHub {
       protocol: PROTOCOL_VERSION,
       serverVersion: opts.serverVersion,
       providers: opts.providers(),
+      branding: opts.branding,
       snapshot: engine.snapshot(),
     };
     send(ws, JSON.stringify(hello));

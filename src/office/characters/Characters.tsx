@@ -27,7 +27,12 @@ export function Characters() {
     };
   }, [crowd]);
 
-  const visible = useMemo(() => Object.values(agents).filter((a) => variant === 'preview' || matchesFilters(a, filters)), [agents, filters, variant]);
+  const visible = useMemo(() => {
+    const all = Object.values(agents);
+    // Crew mode: only the fixed crew is in the room; sessions and instances live in the side panel.
+    if (all.some((a) => a.kind === 'crew')) return all.filter((a) => a.kind === 'crew');
+    return all.filter((a) => variant === 'preview' || matchesFilters(a, filters));
+  }, [agents, filters, variant]);
 
   useEffect(() => {
     const keys = new Set(visible.map((a) => a.key));

@@ -192,6 +192,20 @@ export const appMessages: Messages = {
     'app.detail.subagents': 'Subagents',
     'app.detail.noSubagents': 'No active subagents.',
     'app.detail.recent': 'Recent activity',
+    'app.crew.title': 'Crew',
+    'app.crew.member': 'Crew member',
+    'app.crew.instances': 'Running instances',
+    'app.crew.completed': 'Tasks finished',
+    'app.crew.lastEnded': 'Last task',
+    'app.crew.outcome.completed': 'finished',
+    'app.crew.outcome.interrupted': 'stopped early',
+    'app.crew.lastLine': 'last: {task}',
+    'app.crew.technicalRole': 'Technical role',
+    'app.crew.hint': 'States come only from real events of these agents.',
+    'app.command.title': 'Command',
+    'app.command.hint': 'Main sessions that coordinate the crew (not shown in the office).',
+    'app.command.empty': 'No active session.',
+    'app.command.mainSession': 'Main session',
 
     /* camera */
     'app.camera.label': 'Camera controls',
@@ -285,6 +299,8 @@ export const appMessages: Messages = {
 
     /* state reasons (AgentSnapshot.stateReason) */
     'reason.created': 'just appeared',
+    'reason.crew.idle': 'no instance running',
+    'reason.crew.finished': 'finished a task',
     'reason.session.start': 'session started',
     'reason.session.end': 'session ended',
     'reason.prompt.submit': 'new prompt',
@@ -491,6 +507,20 @@ export const appMessages: Messages = {
     'app.detail.subagents': 'Subagentes',
     'app.detail.noSubagents': 'Nenhum subagente ativo.',
     'app.detail.recent': 'Atividade recente',
+    'app.crew.title': 'Equipe',
+    'app.crew.member': 'Membro da equipe',
+    'app.crew.instances': 'Exemplares ativos',
+    'app.crew.completed': 'Tarefas concluídas',
+    'app.crew.lastEnded': 'Última tarefa',
+    'app.crew.outcome.completed': 'concluída',
+    'app.crew.outcome.interrupted': 'interrompida',
+    'app.crew.lastLine': 'última: {task}',
+    'app.crew.technicalRole': 'Papel técnico',
+    'app.crew.hint': 'Os estados vêm só de eventos reais destes agentes.',
+    'app.command.title': 'Painel de comando',
+    'app.command.hint': 'Sessões principais que coordenam a equipe (fora da cena).',
+    'app.command.empty': 'Nenhuma sessão ativa.',
+    'app.command.mainSession': 'Sessão principal',
 
     /* camera */
     'app.camera.label': 'Controles da câmera',
@@ -584,6 +614,8 @@ export const appMessages: Messages = {
 
     /* state reasons */
     'reason.created': 'acabou de chegar',
+    'reason.crew.idle': 'nenhum exemplar em execução',
+    'reason.crew.finished': 'concluiu uma tarefa',
     'reason.session.start': 'sessão iniciada',
     'reason.session.end': 'sessão encerrada',
     'reason.prompt.submit': 'novo prompt',

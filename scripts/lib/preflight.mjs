@@ -13,6 +13,22 @@ export function missingDependencies(root, deps = REQUIRED_DEPENDENCIES) {
   return deps.filter((d) => !fs.existsSync(path.join(root, 'node_modules', d, 'package.json')));
 }
 
+/** Everything the UI and service bundles are made from, relative to the project root. */
+const BUILD_INPUTS = ['src', 'shared', 'server', 'public', 'scripts/lib', 'index.html', 'package.json', 'vite.config.ts'];
+
+function newestMtime(file) {
+  const stat = fs.statSync(file, { throwIfNoEntry: false });
+  if (!stat) return 0;
+  if (!stat.isDirectory()) return stat.mtimeMs;
+  return Math.max(0, ...fs.readdirSync(file).map((name) => newestMtime(path.join(file, name))));
+}
+
+/** True when a source file is newer than one of the built `outputs` (or an output is missing). */
+export function isBuildStale(root, outputs) {
+  const built = Math.min(...outputs.map((f) => fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0));
+  return BUILD_INPUTS.some((input) => newestMtime(path.join(root, input)) > built);
+}
+
 /**
  * Can we bind `port` on `host` right now? Mirrors what the service will do, so a
  * port taken by any program (on that interface or the wildcard) is detected.

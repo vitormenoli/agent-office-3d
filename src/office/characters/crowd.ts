@@ -11,7 +11,8 @@
  *   done         -> celebrate beside the desk (~3 s), then sit back and relax
  *   error        -> sit at the desk, slumped
  *   unknown      -> stand beside the desk, puzzled
- *   available    -> wander between points of interest (sofa, coffee, window, ...)
+ *   available    -> wander between points of interest (sofa, coffee, window, ...);
+ *                   fixed crew members (kind 'crew') stay seated at their own desk instead
  *   disconnected -> walk to the exit area near the door, fade to a grey ghost
  *   (removed)    -> walk out through the door and fade away
  */
@@ -57,6 +58,8 @@ export interface CrowdAgent {
   key: string;
   state: AgentState;
   deskIndex: number;
+  /** 'crew' members keep a fixed place: they never wander. */
+  kind?: string;
 }
 
 export const WALK_SPEED = 1.35;
@@ -393,9 +396,11 @@ export class Crowd<T extends CrowdAgent = CrowdAgent> {
 
   private desiredSpot(s: AgentSim<T>): Spot {
     if (s.state === 'disconnected') return this.exitSpot(s);
-    if (s.state === 'available') return this.wanderSpot(s);
+    if (s.state === 'available' && s.data.kind !== 'crew') return this.wanderSpot(s);
     const h = this.home(s);
     switch (s.state) {
+      case 'available':
+        return { ...h.seat, activity: 'relax' };
       case 'working':
         return { ...h.seat, activity: h.desk ? 'type' : 'laptop' };
       case 'error':
@@ -693,10 +698,11 @@ export class Crowd<T extends CrowdAgent = CrowdAgent> {
             s.z += dz * k;
           }
         }
-        if (s.state === 'available' && spot?.res?.startsWith('poi:')) {
+        const wanders = s.state === 'available' && s.data.kind !== 'crew';
+        if (wanders && spot?.res?.startsWith('poi:')) {
           s.dwellLeft -= dt;
           if (s.dwellLeft <= 0) this.setGoal(s, this.wanderSpot(s));
-        } else if (s.state === 'available' && !spot?.res) {
+        } else if (wanders && !spot?.res) {
           // waiting for a POI to free up
           s.dwellLeft -= dt;
           if (s.dwellLeft <= 0) {

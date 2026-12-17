@@ -1,19 +1,21 @@
 /**
- * Wall-mounted textured decor: the "Agent Office 3D" logo panel, posters, the meeting room TV
+ * Wall-mounted textured decor: the "Agent Office 3D" logo panel (or the crew's sign), posters, the meeting room TV
  * and a wall clock showing the real local time.
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { useOfficeStore } from '../../state/store.ts';
 import { LEFT_WALL, PLACES } from '../layout.ts';
 import { PALETTE } from '../materials.ts';
-import { clockFaceTexture, logoTexture, posterTexture, tvTexture } from '../textures.ts';
+import { clockFaceTexture, logoTexture, posterTexture, signTexture, tvTexture } from '../textures.ts';
 import { POSTERS } from './zones.ts';
 
 export function WallDecor({ glow }: { glow: number }) {
+  const branding = useOfficeStore((s) => s.connection.branding);
   const mats = useMemo(() => {
-    const logo = new THREE.MeshBasicMaterial({ map: logoTexture(), toneMapped: false, transparent: true });
-    logo.color.setScalar(glow > 1 ? 1.55 : 1);
+    const logo = new THREE.MeshBasicMaterial({ map: branding?.sign ? signTexture(branding.sign, branding.colors) : logoTexture(), toneMapped: false, transparent: true });
+    logo.color.setScalar(glow > 1 && !branding?.sign ? 1.55 : 1);
     const tv = new THREE.MeshBasicMaterial({ map: tvTexture(), toneMapped: false });
     tv.color.setScalar(glow > 1 ? 1.25 : 1);
     const posters = POSTERS.map((p) => new THREE.MeshStandardMaterial({ map: posterTexture(p.variant), roughness: 0.75 }));
@@ -21,7 +23,7 @@ export function WallDecor({ glow }: { glow: number }) {
     const hand = new THREE.MeshStandardMaterial({ color: PALETTE.graphite, roughness: 0.5 });
     const second = new THREE.MeshStandardMaterial({ color: PALETTE.terracotta, roughness: 0.5 });
     return { logo, tv, posters, face, hand, second };
-  }, [glow]);
+  }, [glow, branding]);
 
   useEffect(
     () => () => {

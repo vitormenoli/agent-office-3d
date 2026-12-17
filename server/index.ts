@@ -7,8 +7,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { configPath, ensureConfig, effectivePort } from '../scripts/lib/paths.mjs';
+import { configPath, crewPath, ensureConfig, effectivePort } from '../scripts/lib/paths.mjs';
 import { portBusyMessage, probeAgentOffice } from '../scripts/lib/preflight.mjs';
+import { parseCrew, type Crew } from '../shared/crew.ts';
 import { defaultStaticDir, startServer, type RunningServer } from './app.ts';
 import { isLoopbackBindHost, normalizeAllowedHost } from './core/security.ts';
 import { SERVER_VERSION } from './version.ts';
@@ -141,6 +142,25 @@ function banner(running: RunningServer, opts: CliOptions, uiBuilt: boolean): str
   return lines.join('\n');
 }
 
+/** Optional crew file. A missing file is normal; a broken one is reported and ignored. */
+function loadCrew(): Crew | null {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(crewPath(), 'utf8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`Could not read ${crewPath()}: ${(err as Error).message}`);
+    return null;
+  }
+  try {
+    const crew = parseCrew(JSON.parse(raw));
+    if (crew) return crew;
+  } catch {
+    // reported below
+  }
+  console.error(`Ignoring ${crewPath()}: it is not a valid crew file.`);
+  return null;
+}
+
 async function main(): Promise<void> {
   let opts: CliOptions;
   try {
@@ -177,6 +197,7 @@ async function main(): Promise<void> {
       port,
       host,
       token: cfg.token,
+      crew: loadCrew(),
       staticDir,
       quiet: opts.quiet,
       verbose: opts.verbose,
