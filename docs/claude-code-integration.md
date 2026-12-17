@@ -67,7 +67,7 @@ for future use; the installer does not register them.
 
 Time-based rules (in the engine): a **working** agent with no events for 5 minutes becomes
 **unknown** (never "error"); "done" goes back to "available" after 8 s; finished subagents leave
-after ~12 s; a session with **no events at all for 3 hours** (any state, e.g. its terminal was
+after ~12 s; a session with **no events at all for 3 hours** (any state except `waiting`, e.g. its terminal was
 killed without `SessionEnd`) is **removed** together with its subagents. Activity inside a
 subagent keeps its session alive, and a removed session that sends another event simply comes
 back. See [architecture.md](architecture.md#state-machine) for the full table.
@@ -209,8 +209,8 @@ echo '{"session_id":"test","hook_event_name":"SessionStart","source":"startup","
   nothing tells the service the process is gone. Such a session stays at its desk (a **working**
   one turns **unknown** after 5 minutes) and is **removed automatically after 3 hours without
   events**, together with its subagents. To clear it sooner, restart the service (`npm start`).
-  The same 3-hour rule applies to a session left waiting on a permission prompt for that long; it
-  reappears on its next event.
+  A session that is **waiting** on you (a permission prompt or a question) is kept, however long it
+  waits; if its terminal was killed mid-prompt it stays until `SessionEnd` or a service restart.
 - **Ordering.** Async hooks run in parallel processes, so events can arrive slightly out of order.
   The engine ignores state changes older than the current state, but the activity feed may show
   near-simultaneous events in a slightly different order.

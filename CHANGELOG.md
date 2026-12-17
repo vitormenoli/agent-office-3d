@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A session waiting on the user (a permission prompt or a question) is no longer removed from the
+  office after 3 h of inactivity.
+
 ## [0.2.0] — 2026-12-15
 
 ### Added

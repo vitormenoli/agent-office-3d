@@ -315,10 +315,9 @@ describe('OfficeEngine — abandoned sessions (no SessionEnd)', () => {
     expect(changes.filter((c) => c.type === 'agent.upsert')).toHaveLength(0);
   });
 
-  it('removes idle (available) and waiting sessions too, but not active ones', () => {
+  it('removes idle (available) sessions too, but not active ones', () => {
     const { engine } = setup();
     engine.ingest(ev('session.start', T0, { sessionId: 'idle' }));
-    engine.ingest(ev('permission.request', T0, { sessionId: 'waiting' }));
     engine.ingest(ev('session.start', T0, { sessionId: 'active' }));
     // "active" keeps producing events.
     for (let t = T0; t <= T0 + o.inactiveRemoveMs; t += 30 * 60_000) {
@@ -327,8 +326,26 @@ describe('OfficeEngine — abandoned sessions (no SessionEnd)', () => {
     }
     engine.tick(T0 + o.inactiveRemoveMs);
     expect(engine.getAgent('claude-code:idle')).toBeUndefined();
-    expect(engine.getAgent('claude-code:waiting')).toBeUndefined();
     expect(engine.getAgent('claude-code:active')).toBeDefined();
+  });
+
+  it('keeps a session blocked on a permission prompt, however long it waits', () => {
+    const { engine } = setup();
+    engine.ingest(ev('session.start', T0));
+    engine.ingest(ev('permission.request', T0, { toolName: 'Bash' }));
+    engine.tick(T0 + o.inactiveRemoveMs + 1000);
+    expect(engine.getAgent(MAIN)?.state).toBe('waiting');
+    expect(engine.tick(T0 + 10 * o.inactiveRemoveMs)).toBe(false);
+    expect(engine.getAgent(MAIN)?.state).toBe('waiting');
+  });
+
+  it('removes a waiting session that was answered and then went silent', () => {
+    const { engine } = setup();
+    engine.ingest(ev('permission.request', T0, { toolName: 'Bash' }));
+    engine.ingest(ev('tool.start', T0 + 1000, { toolName: 'Bash' }));
+    engine.ingest(ev('turn.stop', T0 + 2000));
+    engine.tick(T0 + 2000 + o.inactiveRemoveMs);
+    expect(engine.getAgent(MAIN)).toBeUndefined();
   });
 
   it('subagent activity keeps the parent session alive', () => {

@@ -154,9 +154,11 @@ When a session ends normally (`/exit`, `SessionEnd`), its character and all its 
 A terminal that was killed or closed may never send `SessionEnd`, so the service cannot know the
 session is gone. Such a character stays at its desk (as `unknown` if it was working) and is
 **removed automatically after 3 hours without any event** — it is removed, not shown as an error.
+(A session in the `waiting` state, blocked on a permission prompt or a question, is kept.)
 If you do not want to wait, restart the service (Ctrl+C, then `npm start`); the browser tab
-reconnects on its own. A session that is still alive but was silent for 3 hours (for example left
-on a permission prompt) reappears on its next event.
+reconnects on its own. A session that is still alive but was silent for 3 hours reappears on its
+next event. One whose terminal was killed while `waiting` stays until `SessionEnd` or a service
+restart.
 
 ## Invalid settings JSON
 

@@ -7,7 +7,8 @@
  *  - Never invent failures: only `tool.error` (non-interrupt) and `turn.error`
  *    produce error indicators. Silence is NOT an error: long inactivity while
  *    "working" becomes `unknown`, never `error`; after `inactiveRemoveMs` with
- *    no events at all the agent is removed (abandoned session).
+ *    no events at all the agent is removed (abandoned session), except one that is
+ *    `waiting` on the user (a permission prompt or a question), which has to stay visible.
  *  - Async hooks can arrive slightly out of order, so an event older than the
  *    agent's current state never changes the state (it is still logged).
  *  - No Node.js or DOM APIs. Time is injected for tests.
@@ -35,7 +36,7 @@ export interface EngineOptions {
   /** "working" with no events for this long becomes "unknown" (not error!). */
   staleWorkingMs: number;
   /**
-   * Any agent (main or subagent, whatever its state) with no events for this long
+   * Any agent (main or subagent, except one `waiting` on the user) with no events for this long
    * is removed from the office, together with its subagents. Cleans up sessions
    * whose terminal was killed without a SessionEnd hook. `0` disables it.
    */
@@ -445,7 +446,9 @@ export class OfficeEngine {
     for (const a of this.agents.values()) {
       // Abandoned (no SessionEnd, e.g. terminal killed): remove instead of keeping
       // a ghost forever. Removing a main agent also removes its subagents.
-      if (o.inactiveRemoveMs > 0 && now - a.lastEventAt >= o.inactiveRemoveMs) {
+      // A session waiting on the user (a permission prompt or a question) stays: it sends no events until
+      // the user answers, and that is when they most need to see it.
+      if (o.inactiveRemoveMs > 0 && a.state !== 'waiting' && now - a.lastEventAt >= o.inactiveRemoveMs) {
         toRemove.push(a.key);
         continue;
       }
