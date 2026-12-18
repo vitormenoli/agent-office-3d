@@ -140,6 +140,69 @@ export function woodFloorTexture(): THREE.CanvasTexture {
   );
 }
 
+/** Castle flagstones: irregular stone slabs in courses, texture = 2 m × 2 m. */
+export function stoneFloorTexture(): THREE.CanvasTexture {
+  return canvasTexture(
+    'floor-stone',
+    1024,
+    1024,
+    (ctx, w, h) => {
+      const rng = mulberry32(13);
+      ctx.fillStyle = '#4a453f';
+      ctx.fillRect(0, 0, w, h);
+      const rows = 4;
+      const rh = h / rows;
+      const gap = 7;
+      for (let r = 0; r < rows; r++) {
+        let x = -rng() * 200;
+        while (x < w) {
+          const len = 190 + rng() * 210;
+          const base = shade(PALETTE.stone, (rng() - 0.55) * 0.14);
+          const draw = (ox: number) => {
+            ctx.fillStyle = base;
+            ctx.beginPath();
+            roundRect(ctx, x + ox + gap / 2, r * rh + gap / 2, len - gap, rh - gap, 14);
+            ctx.fill();
+          };
+          draw(0);
+          if (x + len > w) draw(-w); // wrap horizontally so the texture tiles seamlessly
+          x += len;
+        }
+      }
+      // weathering: speckles, darker patches and a few cracks
+      for (let i = 0; i < 26000; i++) {
+        ctx.fillStyle = rng() < 0.5 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.045)';
+        ctx.fillRect(rng() * w, rng() * h, 2 + rng() * 2, 2 + rng() * 2);
+      }
+      for (let i = 0; i < 18; i++) {
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 90);
+        g.addColorStop(0, 'rgba(40,34,28,0.16)');
+        g.addColorStop(1, 'rgba(40,34,28,0)');
+        ctx.save();
+        ctx.translate(rng() * w, rng() * h);
+        ctx.fillStyle = g;
+        ctx.fillRect(-90, -90, 180, 180);
+        ctx.restore();
+      }
+      ctx.strokeStyle = 'rgba(30,26,22,0.35)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 10; i++) {
+        let cx = rng() * w;
+        let cy = rng() * h;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        for (let s = 0; s < 5; s++) {
+          cx += (rng() - 0.5) * 40;
+          cy += (rng() - 0.5) * 40;
+          ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+      }
+    },
+    { repeat: [26 / 2, 18 / 2], anisotropy: 8 },
+  );
+}
+
 /** Kitchen tiles: one tile 0.4 m, texture = 4×4 tiles (1.6 m). */
 export function tileTexture(): THREE.CanvasTexture {
   return canvasTexture(
@@ -151,11 +214,11 @@ export function tileTexture(): THREE.CanvasTexture {
       const s = w / n;
       for (let i = 0; i < n; i++)
         for (let j = 0; j < n; j++) {
-          ctx.fillStyle = (i + j) % 2 === 0 ? '#e9e3d7' : '#d9d2c4';
+          ctx.fillStyle = (i + j) % 2 === 0 ? '#9a5a3c' : '#7a4630' // terracotta castle-kitchen tiles;
           ctx.fillRect(i * s, j * s, s, s);
         }
-      ctx.strokeStyle = '#b9b0a0';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#4a3a2e';
+      ctx.lineWidth = 5;
       for (let i = 0; i <= n; i++) {
         ctx.beginPath();
         ctx.moveTo(i * s, 0);
@@ -176,7 +239,7 @@ export function carpetTexture(): THREE.CanvasTexture {
     256,
     256,
     (ctx, w, h) => {
-      ctx.fillStyle = '#6d8571';
+      ctx.fillStyle = '#6a2424'; // crimson council-chamber carpet
       ctx.fillRect(0, 0, w, h);
       const rng = mulberry32(3);
       for (let i = 0; i < 2600; i++) {
@@ -253,7 +316,7 @@ export function doorMatTexture(): THREE.CanvasTexture {
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#4a433c';
     for (let y = 14; y < h; y += 16) ctx.fillRect(14, y, w - 28, 7);
-    ctx.strokeStyle = BRAND;
+    ctx.strokeStyle = PALETTE.gold;
     ctx.globalAlpha = 0.7;
     ctx.lineWidth = 6;
     ctx.strokeRect(10, 10, w - 20, h - 20);
@@ -309,38 +372,61 @@ export function ringTexture(): THREE.CanvasTexture {
 export function skyTexture(): THREE.CanvasTexture {
   return canvasTexture('sky', 512, 384, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#9fcdf2');
-    g.addColorStop(0.55, '#d9ecf7');
-    g.addColorStop(1, '#fff1dc');
+    // dusk over the kingdom: deep blue above, ember-orange at the horizon
+    g.addColorStop(0, '#2c3a66');
+    g.addColorStop(0.5, '#8a6a8c');
+    g.addColorStop(0.8, '#e59a5c');
+    g.addColorStop(1, '#f6c27a');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     const rng = mulberry32(5);
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    for (let i = 0; i < 6; i++) {
+    // a few stars
+    ctx.fillStyle = 'rgba(255,248,220,0.8)';
+    for (let i = 0; i < 40; i++) ctx.fillRect(rng() * w, rng() * h * 0.4, 1.5, 1.5);
+    // wispy clouds
+    ctx.fillStyle = 'rgba(255,214,170,0.35)';
+    for (let i = 0; i < 5; i++) {
       const cx = rng() * w;
-      const cy = 40 + rng() * 120;
-      for (let k = 0; k < 4; k++) {
-        ctx.beginPath();
-        ctx.ellipse(cx + k * 22 - 30, cy + Math.sin(k) * 6, 34, 16, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    // distant skyline
-    let x = 0;
-    while (x < w) {
-      const bw = 24 + rng() * 46;
-      const bh = 40 + rng() * 110;
-      ctx.fillStyle = rng() < 0.5 ? 'rgba(150,175,195,0.55)' : 'rgba(170,192,208,0.5)';
-      ctx.fillRect(x, h - bh, bw, bh);
-      x += bw + 2;
-    }
-    // trees
-    ctx.fillStyle = 'rgba(110,150,110,0.75)';
-    for (let i = 0; i < 14; i++) {
+      const cy = 80 + rng() * 120;
       ctx.beginPath();
-      ctx.arc(rng() * w, h - 8 + rng() * 10, 18 + rng() * 22, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, 70 + rng() * 50, 7 + rng() * 5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    // rolling hills
+    const hill = (base: number, amp: number, color: string, seed: number) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let x = 0; x <= w; x += 8) ctx.lineTo(x, h - base - Math.sin(x * 0.012 + seed) * amp - Math.sin(x * 0.031 + seed * 2) * amp * 0.4);
+      ctx.lineTo(w, h);
+      ctx.fill();
+    };
+    hill(95, 22, 'rgba(70,62,92,0.85)', 1);
+    // a distant keep on the far hill
+    ctx.fillStyle = 'rgba(52,46,72,0.95)';
+    const kx = w * 0.68;
+    ctx.fillRect(kx, h - 190, 46, 90);
+    ctx.fillRect(kx - 30, h - 150, 26, 50);
+    ctx.fillRect(kx + 50, h - 160, 24, 60);
+    for (let i = 0; i < 4; i++) ctx.fillRect(kx + i * 13, h - 200, 8, 10);
+    ctx.beginPath();
+    ctx.moveTo(kx - 32, h - 150);
+    ctx.lineTo(kx - 17, h - 178);
+    ctx.lineTo(kx - 2, h - 150);
+    ctx.fill();
+    hill(55, 16, 'rgba(44,58,44,0.95)', 4);
+    // forest
+    ctx.fillStyle = 'rgba(30,44,32,1)';
+    for (let i = 0; i < 40; i++) {
+      const tx = rng() * w;
+      const th = 22 + rng() * 26;
+      ctx.beginPath();
+      ctx.moveTo(tx - 9, h - 20);
+      ctx.lineTo(tx, h - 20 - th);
+      ctx.lineTo(tx + 9, h - 20);
+      ctx.fill();
+    }
+    ctx.fillRect(0, h - 22, w, 22);
   });
 }
 
