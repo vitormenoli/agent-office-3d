@@ -3,7 +3,10 @@
  * glass partition frames and LED strips. All static → Kit instancing.
  */
 import { BACK_WALL, BACK_WALL_OPENINGS, DESK, DESK_CLUSTERS, DOOR, GLASS_WALLS, LEFT_WALL, LEFT_WALL_OPENINGS, MEETING_ROOM, SLAB, WALL, clusterRect, type Opening } from '../layout.ts';
-import { BRAND, PALETTE } from '../materials.ts';
+import { PALETTE } from '../materials.ts';
+
+/** Mortar behind the stone blocks (castle.ts adds the blocks on the inner faces). */
+const MORTAR = '#5b554c';
 import type { Kit } from './kit.ts';
 
 interface WallRect {
@@ -36,8 +39,8 @@ export function buildRoom(kit: Kit): void {
   const sd = SLAB.maxZ - SLAB.minZ;
   const scx = (SLAB.maxX + SLAB.minX) / 2;
   const scz = (SLAB.maxZ + SLAB.minZ) / 2;
-  kit.box('matte', '#2b2723', sw, SLAB.thickness, sd, scx, -SLAB.thickness / 2 - 0.002, scz, { cast: false });
-  kit.box('matte', '#1b1a18', sw - 0.5, 0.25, sd - 0.5, scx, -SLAB.thickness - 0.125, scz, { cast: false });
+  kit.box('matte', PALETTE.stoneDark, sw, SLAB.thickness, sd, scx, -SLAB.thickness / 2 - 0.002, scz, { cast: false });
+  kit.box('matte', '#3a352f', sw - 0.5, 0.25, sd - 0.5, scx, -SLAB.thickness - 0.125, scz, { cast: false });
   // warm wood trim along the open front edges
   kit.box('satin', PALETTE.walnut, 0.06, 0.06, sd, SLAB.maxX - 0.03, -0.028, scz, { cast: false });
   kit.box('satin', PALETTE.walnut, sw, 0.06, 0.06, scx, -0.028, SLAB.maxZ - 0.03, { cast: false });
@@ -45,20 +48,20 @@ export function buildRoom(kit: Kit): void {
   // Back wall (z = -9, spans x). Body z ∈ [-9.2, -9.0].
   const bz = BACK_WALL.z - T / 2;
   for (const p of wallPieces(BACK_WALL.from, BACK_WALL.to, BACK_WALL_OPENINGS, H)) {
-    kit.box('matte', PALETTE.wall, p.u1 - p.u0, p.y1 - p.y0, T, (p.u0 + p.u1) / 2, (p.y0 + p.y1) / 2, bz);
+    kit.box('matte', MORTAR, p.u1 - p.u0, p.y1 - p.y0, T, (p.u0 + p.u1) / 2, (p.y0 + p.y1) / 2, bz);
   }
   // Left wall (x = -13, spans z). Body x ∈ [-13.2, -13.0]; starts after the back wall.
   const lx = LEFT_WALL.x - T / 2;
   for (const p of wallPieces(BACK_WALL.z, LEFT_WALL.to, LEFT_WALL_OPENINGS, H)) {
-    kit.box('matte', PALETTE.wallSage, T, p.y1 - p.y0, p.u1 - p.u0, lx, (p.y0 + p.y1) / 2, (p.u0 + p.u1) / 2);
+    kit.box('matte', MORTAR, T, p.y1 - p.y0, p.u1 - p.u0, lx, (p.y0 + p.y1) / 2, (p.u0 + p.u1) / 2);
   }
 
   // Wall caps (graphite) — make the cut-away read clearly.
-  kit.box('satin', PALETTE.graphite, BACK_WALL.to - BACK_WALL.from + 0.04, 0.05, T + 0.04, (BACK_WALL.from + BACK_WALL.to) / 2, H + 0.025, bz, { cast: false });
-  kit.box('satin', PALETTE.graphite, T + 0.04, 0.05, LEFT_WALL.to - BACK_WALL.z + 0.2, lx, H + 0.025, (BACK_WALL.z - 0.2 + LEFT_WALL.to) / 2, { cast: false });
+  kit.box('matte', PALETTE.stoneDark, BACK_WALL.to - BACK_WALL.from + 0.04, 0.05, T + 0.04, (BACK_WALL.from + BACK_WALL.to) / 2, H + 0.025, bz, { cast: false });
+  kit.box('matte', PALETTE.stoneDark, T + 0.04, 0.05, LEFT_WALL.to - BACK_WALL.z + 0.2, lx, H + 0.025, (BACK_WALL.z - 0.2 + LEFT_WALL.to) / 2, { cast: false });
   // Exposed wall ends (front)
-  kit.box('satin', PALETTE.graphite, 0.02, H, T + 0.02, BACK_WALL.to + 0.01, H / 2, bz, { cast: false });
-  kit.box('satin', PALETTE.graphite, T + 0.02, H, 0.02, lx, H / 2, LEFT_WALL.to + 0.01, { cast: false });
+  kit.box('matte', PALETTE.stoneDark, 0.02, H, T + 0.02, BACK_WALL.to + 0.01, H / 2, bz, { cast: false });
+  kit.box('matte', PALETTE.stoneDark, T + 0.02, H, 0.02, lx, H / 2, LEFT_WALL.to + 0.01, { cast: false });
 
   // Baseboards (inner faces), skipping the door.
   kit.box('satin', PALETTE.graphiteSoft, BACK_WALL.to - LEFT_WALL.x, 0.09, 0.025, (LEFT_WALL.x + BACK_WALL.to) / 2, 0.045, BACK_WALL.z + 0.0125, { cast: false });
@@ -78,7 +81,7 @@ export function buildRoom(kit: Kit): void {
   kit.box('satin', PALETTE.walnutDark, 0.06, 0.08, DOOR.width + 0.16, cx, DOOR.height + 0.04, DOOR.z);
   // Exit sign above the door
   kit.rbox('satin', PALETTE.charcoal, 0.04, 0.16, 0.42, 0.02, cx + 0.01, DOOR.height + 0.32, DOOR.z);
-  kit.box('glow', BRAND, 0.005, 0.07, 0.3, cx + 0.032, DOOR.height + 0.32, DOOR.z);
+  kit.box('glow', PALETTE.torch, 0.005, 0.07, 0.3, cx + 0.032, DOOR.height + 0.32, DOOR.z);
   // Dark vestibule behind the door opening (characters come from / go into it)
   kit.box('matte', '#121311', 1.2, DOOR.height + 0.3, DOOR.width + 0.4, LEFT_WALL.x - T - 0.25 - 0.6, (DOOR.height + 0.3) / 2, DOOR.z, { cast: false });
 
@@ -108,16 +111,16 @@ export function buildRoom(kit: Kit): void {
   const dw = MEETING_ROOM.doorway;
   kit.box('satin', PALETTE.graphite, dw.to - dw.from, 0.05, 0.07, (dw.from + dw.to) / 2, gy, MEETING_ROOM.maxZ);
 
-  // LED strips (brand green, sparingly): top of back wall + top of the left wall lounge section.
-  kit.box('glow', BRAND, BACK_WALL.to - MEETING_ROOM.maxX - 0.2, 0.025, 0.02, (MEETING_ROOM.maxX + 0.1 + BACK_WALL.to) / 2, H - 0.12, BACK_WALL.z + 0.012);
-  kit.box('glow', BRAND, 0.02, 0.025, LEFT_WALL.to - (MEETING_ROOM.maxZ + 0.1), LEFT_WALL.x + 0.012, H - 0.12, (MEETING_ROOM.maxZ + 0.1 + LEFT_WALL.to) / 2);
+  // Gold trim near the top of the walls (was a brand-green LED strip).
+  kit.box('metal', PALETTE.gold, BACK_WALL.to - MEETING_ROOM.maxX - 0.2, 0.025, 0.02, (MEETING_ROOM.maxX + 0.1 + BACK_WALL.to) / 2, H - 0.12, BACK_WALL.z + 0.012);
+  kit.box('metal', PALETTE.gold, 0.02, 0.025, LEFT_WALL.to - (MEETING_ROOM.maxZ + 0.1), LEFT_WALL.x + 0.012, H - 0.12, (MEETING_ROOM.maxZ + 0.1 + LEFT_WALL.to) / 2);
 
-  // Desk cluster partitions (sage felt + green edge light)
+  // Desk cluster partitions (crimson cloth + gold edge)
   for (const c of DESK_CLUSTERS) {
     const r = clusterRect(c);
     const w = r.maxX - r.minX - 0.04;
     kit.rbox('fabric', PALETTE.sage, w, 0.44, 0.04, 0.015, c.cx, DESK.height + 0.22, c.cz);
-    kit.box('glow', BRAND, w - 0.04, 0.012, 0.012, c.cx, DESK.height + 0.445, c.cz, { cast: false });
+    kit.box('metal', PALETTE.gold, w - 0.04, 0.012, 0.012, c.cx, DESK.height + 0.445, c.cz, { cast: false });
   }
 }
 

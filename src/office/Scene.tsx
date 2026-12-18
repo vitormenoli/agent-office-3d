@@ -6,6 +6,7 @@ import { Door, PingPongBall, ServerLeds, Steam } from './furniture/Animated.tsx'
 import { Floor } from './furniture/Floor.tsx';
 import { Screens } from './furniture/Screens.tsx';
 import { StaticFurniture } from './furniture/StaticFurniture.tsx';
+import { Torches } from './furniture/Torches.tsx';
 import { RoadmapBoard } from './furniture/RoadmapBoard.tsx';
 import { WallDecor } from './furniture/WallDecor.tsx';
 import { Windows } from './furniture/Windows.tsx';
@@ -28,6 +29,7 @@ export function Scene() {
       <Floor onEmptyClick={deselect} />
       <Windows glow={config.glow} />
       <WallDecor glow={config.glow} />
+      <Torches glow={config.glow} lights={config.pointLights} />
       <RoadmapBoard />
       <Screens glow={config.glow} />
       <ServerLeds glow={config.glow} />

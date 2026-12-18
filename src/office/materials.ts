@@ -7,36 +7,46 @@
 import * as THREE from 'three';
 
 export const BRAND = '#77DD77';
-export const BACKGROUND = '#0a0b0a';
+/** Night sky around the castle diorama. */
+export const BACKGROUND = '#0b0d16';
 
+/**
+ * Medieval castle theme: grey stone walls and flagstones, dark oak and iron, crimson and royal
+ * blue cloth with gold trim. Torch fire (`torch`) replaces the brand-green LEDs inside the scene.
+ */
 export const PALETTE = {
-  floorWood: '#c49a6c',
-  oak: '#d8b58a',
-  oakLight: '#e6cba4',
-  walnut: '#8b5e3f',
-  walnutDark: '#5f3f2b',
-  wall: '#ece6db',
-  wallWarm: '#e4d9c8',
-  wallSage: '#a9bca8',
-  graphite: '#2b2f2c',
-  graphiteSoft: '#3b403c',
-  charcoal: '#1d201e',
-  cream: '#f4eee2',
-  sage: '#8fa98c',
-  sageDark: '#5f7d64',
-  teal: '#4e7f78',
-  tealDark: '#3b625d',
-  mustard: '#dba744',
-  terracotta: '#c7714d',
-  clay: '#b8674a',
-  blush: '#e8a99a',
-  metal: '#a9b0ad',
-  chrome: '#d7dcda',
-  plasticWhite: '#f2f1ec',
+  floorWood: '#8a6a48',
+  oak: '#9c7148',
+  oakLight: '#b88d5e',
+  walnut: '#5a3a22',
+  walnutDark: '#3b2414',
+  wall: '#9a948a',
+  wallWarm: '#a39a8c',
+  wallSage: '#8d877d',
+  stone: '#8f897f',
+  stoneDark: '#6a645b',
+  stoneLight: '#b3ac9f',
+  graphite: '#2b2520',
+  graphiteSoft: '#3d342c',
+  charcoal: '#1d1814',
+  cream: '#e6d8b8',
+  sage: '#8b2a2a',
+  sageDark: '#5e1b1b',
+  teal: '#2f4c86',
+  tealDark: '#22386a',
+  mustard: '#c9a227',
+  terracotta: '#9a3b26',
+  clay: '#7d3d26',
+  blush: '#c4916a',
+  metal: '#6f6b66',
+  chrome: '#b89a52',
+  plasticWhite: '#d8caa8',
   screenOff: '#0d100e',
-  water: '#8fc7e8',
-  foliage: ['#5f8f5a', '#6f9e5f', '#4f7d4f', '#7fae6a', '#57875f', '#8bb874'],
-  books: ['#c7714d', '#dba744', '#4e7f78', '#8fa98c', '#e8a99a', '#7fb8ff', '#3b403c', '#f4eee2', '#b39dff', '#77DD77', '#ff8a8a', '#5f3f2b'],
+  water: '#6fa3c8',
+  torch: '#ff9a3c',
+  gold: '#d4af37',
+  foliage: ['#4f7a45', '#5d874c', '#43693f', '#6d9655', '#4a7550', '#77a05f'],
+  books: ['#7a2420', '#5a3a22', '#2f4c86', '#3b5a2e', '#8b5a2b', '#c9a227', '#3d342c', '#e6d8b8', '#5e1b1b', '#6b4a2a', '#8a3324', '#2b2520'],
   brand: BRAND,
 } as const;
 
