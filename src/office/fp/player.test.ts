@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getNavGrid } from '../nav/index.ts';
 import { DESKS, FLOOR } from '../layout.ts';
-import { applyLook, BODY_GAP, createPlayer, forwardOf, PITCH_LIMIT, pickNearby, rightOf, stepPlayer } from './player.ts';
+import { applyLook, BODY_GAP, createPlayer, forwardOf, PITCH_LIMIT, pickNearby, rightOf, stepPlayer, talkTarget } from './player.ts';
 
 const grid = getNavGrid();
 const walk = { forward: 1, strafe: 0, run: false };
@@ -82,5 +82,31 @@ describe('first-person player', () => {
     const far = { key: 'far', x: p.x + f.x * 6, z: p.z + f.z * 6 };
     expect(pickNearby(p, [behind, front, far])?.key).toBe('front');
     expect(pickNearby(p, [far])).toBeNull();
+  });
+});
+
+describe('E (talk) target', () => {
+  const agents = {
+    'crew:stoico': { kind: 'crew' },
+    'claude-code:s1': { kind: 'main' },
+    'claude-code:s1:a1': { kind: 'subagent' },
+  };
+  const at = (viewMode: string, key: string | null) =>
+    talkTarget({ viewMode, viewAgentKey: viewMode === 'agentView' ? key : null, nearbyKey: viewMode === 'agentView' ? null : key, agents });
+
+  it('ignores crew members, near them or looking through them', () => {
+    expect(at('firstPerson', 'crew:stoico')).toBeNull();
+    expect(at('agentView', 'crew:stoico')).toBeNull();
+  });
+
+  it('keeps talking to main sessions and subagents', () => {
+    expect(at('firstPerson', 'claude-code:s1')).toBe('claude-code:s1');
+    expect(at('agentView', 'claude-code:s1:a1')).toBe('claude-code:s1:a1');
+    expect(at('firstPerson', null)).toBeNull();
+  });
+
+  it('agent view targets the viewed agent, not the one nearby', () => {
+    expect(talkTarget({ viewMode: 'agentView', viewAgentKey: 'claude-code:s1', nearbyKey: 'crew:stoico', agents })).toBe('claude-code:s1');
+    expect(talkTarget({ viewMode: 'agentView', viewAgentKey: 'crew:stoico', nearbyKey: 'claude-code:s1', agents })).toBeNull();
   });
 });

@@ -49,5 +49,10 @@ When the crew file lists at least one agent, the live office runs in **crew mode
 - Main sessions and agents outside the crew are not drawn in the room: they are listed in the
   **command** panel of the sidebar. A main session is shown as "Main session" ("Sessão principal"),
   not with a generated name; its short id tells sessions apart.
+- Crew members have no chat: a member aggregates instances and has no session of its own, so
+  the "Chat" button and the first-person "E" prompt are not offered for it. Agents with a real
+  session (main sessions in the command panel) keep their chat.
+- The first-person "you" avatar is not drawn in crew mode: only the crew is in the room. It
+  stays in the normal (non-crew) mode.
 - Counters and history live in memory: they reset when the service restarts.
 - Demo mode is unchanged.

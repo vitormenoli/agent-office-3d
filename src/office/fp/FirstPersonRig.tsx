@@ -16,7 +16,7 @@ import { isTypingTarget } from '../../app/hooks.ts';
 import { useOfficeStore } from '../../state/store.ts';
 import { useScene } from '../runtime.ts';
 import { agentLook, FALLBACK_EYE, type AgentLook } from './agentAnchor.ts';
-import { applyLook, EYE_HEIGHT, pickNearby, stepPlayer, type MoveInput } from './player.ts';
+import { applyLook, EYE_HEIGHT, pickNearby, stepPlayer, talkTarget, type MoveInput } from './player.ts';
 import { easeInOut, fp, TRANSITION_S } from './runtime.ts';
 import { getNavGrid } from '../nav/index.ts';
 
@@ -154,7 +154,8 @@ export function FirstPersonRig() {
         else if (st.nearbyKey) st.setView('agentView', st.nearbyKey);
       }
       if (e.code === 'KeyE' && !e.repeat) {
-        const target = st.viewMode === 'agentView' ? st.viewAgentKey : st.nearbyKey;
+        // Null for crew members (no chat): E is then ignored and the mouse stays captured.
+        const target = talkTarget(st);
         if (target) {
           e.preventDefault();
           keys.current.clear();

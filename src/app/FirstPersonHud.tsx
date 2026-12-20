@@ -80,9 +80,11 @@ export function FirstPersonHud() {
             {nearby.name}
           </span>
           <span className="flex items-center gap-3 rounded-lg bg-ink-950/75 px-3 py-1.5 font-mono text-xs text-ink-100">
-            <span className="flex items-center gap-1.5">
-              <Key>E</Key> {t('fp.hint.talk')}
-            </span>
+            {nearby.kind !== 'crew' && (
+              <span className="flex items-center gap-1.5">
+                <Key>E</Key> {t('fp.hint.talk')}
+              </span>
+            )}
             <span className="flex items-center gap-1.5">
               <Key>V</Key> {t('fp.hint.view')}
             </span>

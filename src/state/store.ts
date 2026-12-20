@@ -308,7 +308,8 @@ export const useOfficeStore = create<OfficeStore>()((set, get) => ({
     }),
   setNearby: (key) => set((s) => (s.nearbyKey === key ? {} : { nearbyKey: key })),
   setPointerLocked: (locked) => set((s) => (s.pointerLocked === locked ? {} : { pointerLocked: locked })),
-  openChat: (key) => set((s) => (s.agents[key] ? { chatKey: key } : {})),
+  // A crew member is not a session (it aggregates instances): it has no chat of its own.
+  openChat: (key) => set((s) => (s.agents[key] && s.agents[key].kind !== 'crew' ? { chatKey: key } : {})),
   closeChat: () => set({ chatKey: null }),
   pushChat: (key, msg) =>
     set((s) => {

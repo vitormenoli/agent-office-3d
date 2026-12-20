@@ -6,6 +6,7 @@ import { startServer, type RunningServer } from '../server/app.ts';
 import { buildPrompt, claudeArgs, createClaudeCodeChat, type SpawnFn } from '../server/chat/claude-code.ts';
 import type { AgentChatAdapter } from '../server/chat/types.ts';
 import { CHAT_TOKEN_HEADER, parseChatBody, type ChatInfo, type ChatStreamEvent } from '../shared/chat.ts';
+import { parseCrew } from '../shared/crew.ts';
 import { TOKEN_HEADER, type AgentSnapshot } from '../shared/protocol.ts';
 import { rawRequest } from './helpers/http.ts';
 import { isolateHome, makeTempDir } from './helpers/tmp.ts';
@@ -132,6 +133,59 @@ describe('agent chat endpoint', () => {
     expect(ev[0]).toEqual({ type: 'start' });
     expect(ev.filter((e) => e.type === 'delta').map((e) => (e as { text: string }).text).join('')).toBe('echo: olá');
     expect(ev.at(-1)).toEqual({ type: 'done', text: 'echo: olá' });
+  });
+});
+
+describe('agent chat endpoint in crew mode', () => {
+  const CREW = ['soluco', 'astrid', 'perna-de-peixe', 'melequento', 'stoico', 'bocao'];
+
+  it('rejects every crew member explicitly and keeps the main session and subagents', async () => {
+    const calls: string[] = [];
+    const recording: AgentChatAdapter = { ...echoAdapter, send: (req, emit, signal) => (calls.push(req.agent.key), echoAdapter.send(req, emit, signal)) };
+    const crew = parseCrew({ sign: 'BERK', agents: Object.fromEntries(CREW.map((id) => [id, { name: id }])) });
+    const s = await startServer({ port: 0, token: TOKEN, staticDir: null, quiet: true, chat: true, chatAdapters: [recording], crew });
+    try {
+      const sid = 'crew-chat-session';
+      await ingest(s, { hook_event_name: 'SessionStart', session_id: sid, cwd: projectDir, source: 'startup' });
+      await ingest(s, { hook_event_name: 'SubagentStart', session_id: sid, agent_id: 'a1b2c3d4e5f6a7b8c', agent_type: 'general-purpose' });
+      const token = (await rawRequest(s.port, { path: '/api/chat' })).json<ChatInfo>().token ?? '';
+      const post = (key: string) =>
+        rawRequest(s.port, {
+          method: 'POST',
+          path: `/api/chat/${encodeURIComponent(key)}`,
+          headers: { 'content-type': 'application/json', [CHAT_TOKEN_HEADER]: token },
+          body: JSON.stringify({ message: 'oi' }),
+        });
+
+      const agents = s.engine.snapshot().agents;
+      expect(agents.filter((a) => a.kind === 'crew').map((a) => a.key).sort()).toEqual(CREW.map((id) => `crew:${id}`).sort());
+      for (const id of CREW) {
+        const r = await post(`crew:${id}`);
+        expect(r.status).toBe(409);
+        expect(r.json()).toEqual({ error: 'crew_member' });
+      }
+      // Even a crew key that is not on the roster is refused as crew, not looked up as a session.
+      expect((await post('crew:nobody')).json()).toEqual({ error: 'crew_member' });
+      expect(calls).toEqual([]);
+
+      const main = agents.find((a) => a.kind === 'main')!;
+      const sub = agents.find((a) => a.kind === 'subagent')!;
+      expect(main).toBeDefined();
+      expect(sub).toBeDefined();
+      for (const a of [main, sub]) {
+        const r = await post(a.key);
+        expect(r.status).toBe(200);
+        expect(events(r.body).at(-1)).toEqual({ type: 'done', text: 'echo: oi' });
+      }
+      expect(calls).toEqual([main.key, sub.key]);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('still checks the token before telling a crew key apart', async () => {
+    const r = await chat('crew:stoico', { message: 'oi' }, { [CHAT_TOKEN_HEADER]: '' });
+    expect(r.status).toBe(401);
   });
 });
 
