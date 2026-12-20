@@ -9,10 +9,13 @@
  *   working      -> walk to own desk chair, sit, type (no desk: overflow seat with a laptop)
  *   waiting      -> stand beside own desk, tapping a foot
  *   done         -> celebrate beside the desk (~3 s), then sit back and relax
+ *                   (crew members: sit back and rest)
  *   error        -> sit at the desk, slumped
  *   unknown      -> stand beside the desk, puzzled
  *   available    -> wander between points of interest (sofa, coffee, window, ...);
- *                   fixed crew members (kind 'crew') stay seated at their own desk instead
+ *                   fixed crew members (kind 'crew') stay seated at their own desk instead,
+ *                   resting (hands on the lap): 'available' is their normal state for hours,
+ *                   so it must not be a momentary pose such as 'relax' (hands behind the head)
  *   disconnected -> walk to the exit area near the door, fade to a grey ghost
  *   (removed)    -> walk out through the door and fade away
  */
@@ -30,6 +33,7 @@ export type Activity =
   | 'celebrate'
   | 'slump'
   | 'relax'
+  | 'rest'
   | 'mug'
   | 'drink'
   | 'look'
@@ -400,7 +404,7 @@ export class Crowd<T extends CrowdAgent = CrowdAgent> {
     const h = this.home(s);
     switch (s.state) {
       case 'available':
-        return { ...h.seat, activity: 'relax' };
+        return { ...h.seat, activity: 'rest' };
       case 'working':
         return { ...h.seat, activity: h.desk ? 'type' : 'laptop' };
       case 'error':
@@ -411,7 +415,9 @@ export class Crowd<T extends CrowdAgent = CrowdAgent> {
         return { ...h.side, activity: 'puzzled' };
       case 'done':
       default:
-        return s.celebrateLeft > 0 ? { ...h.side, activity: 'celebrate' } : { ...h.seat, activity: 'relax' };
+        if (s.celebrateLeft > 0) return { ...h.side, activity: 'celebrate' };
+        // The crew holds 'done' for minutes after the celebration (badge ✓): rest, not 'relax'.
+        return { ...h.seat, activity: s.data.kind === 'crew' ? 'rest' : 'relax' };
     }
   }
 

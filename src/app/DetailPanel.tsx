@@ -22,10 +22,21 @@ export function DetailPanel({ onClose }: { onClose: () => void }) {
 
   const agent = selectedKey ? agents[selectedKey] : undefined;
   const parent = agent?.parentKey ? agents[agent.parentKey] : undefined;
-  const children = useMemo(
-    () => (agent && agent.kind === 'main' ? Object.values(agents).filter((a) => a.parentKey === agent.key).sort((a, b) => a.createdAt - b.createdAt) : []),
-    [agent, agents],
-  );
+  const children = useMemo(() => {
+    if (!agent || agent.kind !== 'main') return [];
+    const own = Object.values(agents).filter((a) => a.parentKey === agent.key).sort((a, b) => a.createdAt - b.createdAt);
+    // Crew mode: an instance is not in the room; link to its crew member instead (once per member),
+    // as the sidebar and the activity log do.
+    const seen = new Set<string>();
+    const out: AgentSnapshot[] = [];
+    for (const c of own) {
+      const shown = (c.crewId ? agents[`crew:${c.crewId}`] : undefined) ?? c;
+      if (seen.has(shown.key)) continue;
+      seen.add(shown.key);
+      out.push(shown);
+    }
+    return out;
+  }, [agent, agents]);
 
   // Closing the panel (Esc / X) gives focus back to the row or control that opened it.
   useRestoreFocus(true);
@@ -221,11 +232,14 @@ export function DetailPanel({ onClose }: { onClose: () => void }) {
             </span>
           </Field>}
 
-          <Field label={t('app.detail.desk')}>
-            <span className="font-mono text-xs text-ink-100">
-              {agent.deskIndex >= 0 ? `#${String(agent.deskIndex + 1).padStart(2, '0')}` : t('app.detail.lounge')}
-            </span>
-          </Field>
+          {/* Crew mode: sessions and agents outside the crew are not in the room, so they have no desk. */}
+          {inRoom && (
+            <Field label={t('app.detail.desk')}>
+              <span className="font-mono text-xs text-ink-100">
+                {agent.deskIndex >= 0 ? `#${String(agent.deskIndex + 1).padStart(2, '0')}` : t('app.detail.lounge')}
+              </span>
+            </Field>
+          )}
 
           <Field label={t('app.detail.tools')}>
             <span className="font-mono text-xs text-ink-100">{agent.toolCount}</span>

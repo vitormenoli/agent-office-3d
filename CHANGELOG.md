@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Crew mode** (optional `~/.agent-office-3d/crew.json`, created by `npm run crew:import`): fixed
+  names, looks, technical role and office sign for your own subagents, matched by their real agent
+  type. Every crew member (up to 10, one per desk) is always in the room at its own desk; its state
+  comes only from real events of its subagent instances (waiting > working > error > unknown;
+  **done** for a while after a normal finish — 3 minutes, provisional — then **available**). Main sessions and agents outside the crew are listed
+  in a **command** panel instead of the room. Crew members have no chat and the first-person "you"
+  avatar is not drawn. Without a crew file, and in demo mode, nothing changes. See `docs/crew.md`.
+
 ## [0.2.0] — 2026-12-15
 
 ### Added

@@ -45,9 +45,31 @@ describe('Crowd simulation', () => {
     crowd.sync([{ key: 'crew:a', state: 'available', deskIndex: 2, kind: 'crew' }]);
     const s = crowd.get('crew:a')!;
     run(crowd, 60);
-    expect(s.activity).toBe('relax');
+    // Resting at the desk (hands on the lap), not the hands-behind-the-head break pose.
+    expect(s.activity).toBe('rest');
     expect(s.sit).toBe(1);
     expect(Math.hypot(s.x - DESKS[2].seat.x, s.z - DESKS[2].seat.z)).toBeLessThan(0.1);
+  });
+
+  it('crew member: resting -> working -> celebrating -> resting, always at its own desk', () => {
+    const crowd = new Crowd(grid);
+    const m = (state: AgentState) => [{ key: 'crew:a', state, deskIndex: 2, kind: 'crew' as const }];
+    crowd.sync(m('available'));
+    const s = crowd.get('crew:a')!;
+    run(crowd, 40);
+    expect(s.activity).toBe('rest');
+    crowd.sync(m('working'));
+    run(crowd, 5);
+    expect(s.activity).toBe('type');
+    crowd.sync(m('done'));
+    run(crowd, 25);
+    expect(s.celebrateCount).toBe(1);
+    expect(s.activity).toBe('rest');
+    expect(s.sit).toBeCloseTo(1, 3);
+    crowd.sync(m('available'));
+    run(crowd, 5);
+    expect(s.activity).toBe('rest');
+    expect(s.sit).toBeCloseTo(1, 3);
   });
 
   it('walks a new working agent from the door to its desk and sits down to type', () => {

@@ -367,6 +367,26 @@ export const Character = memo(function Character({ sim, agent, showLabels, shado
         Q.eyes = 0.45;
         Q.bodyY = Math.sin(t * 0.8) * 0.01;
         break;
+      case 'rest': {
+        // Crew member seated at its own desk with nothing to do (its normal state, held for
+        // hours): upright, arms relaxed down the sides and slightly forward, hands resting by
+        // the thighs. Only slow, small motion (breathing is global): a look around now and then.
+        const k = animate ? 1 : 0;
+        Q.armLx = -0.32 + Math.sin(t * 0.7) * 0.025 * k;
+        Q.armRx = -0.32 + Math.sin(t * 0.7 + 1.3) * 0.025 * k;
+        Q.armLz = 0.14;
+        Q.armRz = -0.14;
+        Q.headRy = Math.sin(t * 0.31) * 0.22 * k;
+        Q.headRx = 0.04 + Math.sin(t * 0.23) * 0.03 * k;
+        Q.bodyRz = Math.sin(t * 0.5) * 0.012 * k;
+        if (look.gear?.stance) {
+          // Same character as standing (chest out, chin up), softened for the chair.
+          const { chest, chin } = look.gear.stance;
+          Q.bodyRx = chest * 0.6;
+          Q.headRx += (chin - chest) * 0.6;
+        }
+        break;
+      }
       case 'relax':
         Q.bodyRx = -0.12;
         Q.armLx = Q.armRx = 2.55;
