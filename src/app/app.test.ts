@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AgentSnapshot, NormalizedEventKind } from '../../shared/protocol.ts';
 import { appMessages } from '../i18n/app.ts';
 import { commonMessages } from '../i18n/common.ts';
-import { activityText, formatAgo, formatClock, formatElapsed, labelFor, reasonLabel, secondsUntil, type Lookup, type TFn } from './format.ts';
+import { activityText, agentName, formatAgo, formatClock, formatElapsed, labelFor, reasonLabel, secondsUntil, type Lookup, type TFn } from './format.ts';
 import { activityMatches, filterOptions, groupAgents } from './grouping.ts';
 import { shortcutFor } from './useKeyboardShortcuts.ts';
 
@@ -177,6 +177,23 @@ describe('grouping', () => {
     expect(o.sessions.map((s) => s.value).sort()).toEqual(['s1', 's2', 's3', 's4']);
     const scoped = filterOptions(agents, { project: 'api', session: 'gone-session' });
     expect(scoped.sessions.map((s) => s.value).sort()).toEqual(['gone-session', 's3']);
+  });
+
+  it('crew mode: leaves crew members out of the filters and labels main sessions plainly', () => {
+    const withCrew = [...agents, agent({ key: 'crew:stoico', kind: 'crew', sessionId: 'crew:stoico', name: 'Stoico' })];
+    const o = filterOptions(withCrew, { project: null, session: null }, 'Sessão principal');
+    expect(o.sessions.map((s) => s.value).sort()).toEqual(['s1', 's2', 's3', 's4']);
+    expect(o.sessions.every((s) => s.label === 'Sessão principal · x')).toBe(true);
+    expect(filterOptions(withCrew, { project: null, session: null }).sessions.find((s) => s.value === 's2')?.label).toBe('Amy · x');
+  });
+
+  it('crew mode: shows main sessions as "Sessão principal", never a generated name', () => {
+    const main = agent({ key: 'c:m', sessionId: 'm', name: 'Anders' });
+    expect(agentName(tPt, main, true)).toBe('Sessão principal');
+    expect(agentName(tEn, main, true)).toBe('Main session');
+    expect(agentName(tPt, main, false)).toBe('Anders');
+    expect(agentName(tPt, agent({ key: 'crew:stoico', sessionId: 'crew:stoico', kind: 'crew', name: 'Stoico' }), true)).toBe('Stoico');
+    expect(agentName(tPt, agent({ key: 'c:m:h', sessionId: 'm', kind: 'subagent', name: 'Helper' }), true)).toBe('Helper');
   });
 
   it('filters activity entries', () => {

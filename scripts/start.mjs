@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm start: build if needed, start the local service, open the office in the browser.
+// npm start: build if missing or older than the sources, start the local service, open the office in the browser.
 //
 // Own flags:   --no-open           don't open the browser (also: CI or AGENT_OFFICE_NO_OPEN env)
 //              --rebuild           force "npm run build" first
@@ -36,7 +36,7 @@ const SERVER_BUNDLE = path.join(ROOT, 'dist-server', 'server.mjs');
 const UI_INDEX = path.join(ROOT, 'dist', 'index.html');
 
 const { configPath, ensureConfig, effectivePort } = await import('./lib/paths.mjs');
-const { checkPort, missingDependencies, portBusyMessage, probeAgentOffice } = await import('./lib/preflight.mjs');
+const { checkPort, isBuildStale, missingDependencies, portBusyMessage, probeAgentOffice } = await import('./lib/preflight.mjs');
 
 const rawArgs = process.argv.slice(2);
 const noOpen = rawArgs.includes('--no-open') || Boolean(process.env.CI) || Boolean(process.env.AGENT_OFFICE_NO_OPEN);
@@ -137,7 +137,10 @@ if (portState === 'denied') {
   process.exit(1);
 }
 
-const needsBuild = forceBuild || !fs.existsSync(UI_INDEX) || !fs.existsSync(SERVER_BUNDLE);
+const noBuild = !fs.existsSync(UI_INDEX) || !fs.existsSync(SERVER_BUNDLE);
+// An outdated build would silently run old code. Without the toolchain, keep using the build we have.
+const staleBuild = !noBuild && isBuildStale(ROOT, [UI_INDEX, SERVER_BUNDLE]) && missingDependencies(ROOT).length === 0;
+const needsBuild = forceBuild || noBuild || staleBuild;
 // The built service only needs "ws" at runtime; building needs the full toolchain.
 const missing = needsBuild ? missingDependencies(ROOT) : missingDependencies(ROOT, ['ws']);
 if (missing.length > 0) {
@@ -149,7 +152,7 @@ if (missing.length > 0) {
 }
 
 if (needsBuild) {
-  console.log('\n  First run (or missing build): building Agent Office 3D. This takes a moment...\n');
+  console.log(`\n  ${noBuild ? 'First run (or missing build)' : 'Source code changed'}: building Agent Office 3D. This takes a moment...\n`);
   const code = await run('npm run build');
   if (code !== 0) {
     console.error('\n  Build failed. Fix the errors above, then run "npm start" again.\n');

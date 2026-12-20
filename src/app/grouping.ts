@@ -57,14 +57,23 @@ export interface FilterOption {
   label: string;
 }
 
-/** Options for the project/session selects, built from the agents present (plus the active filter value). */
-export function filterOptions(agents: AgentSnapshot[], filters: Filters): { projects: FilterOption[]; sessions: FilterOption[] } {
+/**
+ * Options for the project/session selects, built from the agents present (plus the active filter value).
+ * Crew members are not sessions (the filters never hide them) and are left out. `mainName`, when given,
+ * replaces the generated name of main sessions (crew mode: "Main session").
+ */
+export function filterOptions(
+  agents: AgentSnapshot[],
+  filters: Filters,
+  mainName?: string,
+): { projects: FilterOption[]; sessions: FilterOption[] } {
   const projects = new Set<string>();
   const sessions = new Map<string, string>();
   for (const a of agents) {
+    if (a.kind === 'crew') continue;
     if (a.projectName) projects.add(a.projectName);
     if (filters.project && a.projectName !== filters.project) continue;
-    if (a.kind === 'main') sessions.set(a.sessionId, `${a.name} · ${a.shortId}`);
+    if (a.kind === 'main') sessions.set(a.sessionId, `${mainName ?? a.name} · ${a.shortId}`);
     else if (!sessions.has(a.sessionId)) sessions.set(a.sessionId, a.sessionId.slice(0, 8));
   }
   if (filters.project) projects.add(filters.project);

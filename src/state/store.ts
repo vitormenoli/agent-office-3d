@@ -5,6 +5,7 @@
  *  - the app shell (src/app/*): reads everything, dispatches UI actions
  */
 import { create } from 'zustand';
+import type { OfficeBranding } from '../../shared/crew.ts';
 import type { ActivityEntry, AgentSnapshot, OfficeSnapshot, ProviderId } from '../../shared/protocol.ts';
 
 export type DataMode = 'live' | 'demo';
@@ -22,6 +23,8 @@ export interface ConnectionInfo {
   attempts: number;
   serverVersion?: string;
   providers: ProviderId[];
+  /** Office sign sent by the service (live mode only). */
+  branding?: OfficeBranding;
 }
 
 export interface Settings {
@@ -305,7 +308,8 @@ export const useOfficeStore = create<OfficeStore>()((set, get) => ({
     }),
   setNearby: (key) => set((s) => (s.nearbyKey === key ? {} : { nearbyKey: key })),
   setPointerLocked: (locked) => set((s) => (s.pointerLocked === locked ? {} : { pointerLocked: locked })),
-  openChat: (key) => set((s) => (s.agents[key] ? { chatKey: key } : {})),
+  // A crew member is not a session (it aggregates instances): it has no chat of its own.
+  openChat: (key) => set((s) => (s.agents[key] && s.agents[key].kind !== 'crew' ? { chatKey: key } : {})),
   closeChat: () => set({ chatKey: null }),
   pushChat: (key, msg) =>
     set((s) => {

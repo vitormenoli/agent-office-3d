@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AgentSnapshot } from '../../shared/protocol.ts';
 import { useT } from '../i18n/index.ts';
 import { useOfficeStore, type DataMode } from '../state/store.ts';
-import { activityText, formatAgo, formatClock, shortSession } from './format.ts';
-import { activityMatches, filterOptions, groupAgents } from './grouping.ts';
+import { activityText, agentName, formatAgo, formatClock, shortSession } from './format.ts';
+import { activityMatches, filterOptions, groupAgents, type ProjectGroup } from './grouping.ts';
 import { trapTabKey, useNow, useRestoreFocus, useStaleLive } from './hooks.ts';
 import { lookupMessage } from './messages.ts';
 import { IconClose, IconList, IconUsers } from './icons.tsx';
@@ -128,7 +128,11 @@ function Filters() {
   const agentsMap = useOfficeStore((s) => s.agents);
   const filters = useOfficeStore((s) => s.filters);
   const setFilters = useOfficeStore((s) => s.setFilters);
-  const { projects, sessions } = useMemo(() => filterOptions(Object.values(agentsMap), filters), [agentsMap, filters]);
+  const { projects, sessions } = useMemo(() => {
+    const list = Object.values(agentsMap);
+    const crewMode = list.some((a) => a.kind === 'crew');
+    return filterOptions(list, filters, crewMode ? t('app.command.mainSession') : undefined);
+  }, [agentsMap, filters, t]);
   const active = !!(filters.project || filters.session);
   const select =
     'w-full min-w-0 truncate rounded-md border border-ink-700 bg-ink-850 px-2 py-1.5 font-mono text-xs text-ink-100 hover:border-ink-500';
@@ -182,8 +186,39 @@ function AgentsTab({ mode, onPicked }: { mode: DataMode; onPicked?: () => void }
   const filters = useOfficeStore((s) => s.filters);
   const setFilters = useOfficeStore((s) => s.setFilters);
   const now = useNow(1000);
+  const branding = useOfficeStore((s) => s.connection.branding);
   const agents = useMemo(() => Object.values(agentsMap), [agentsMap]);
-  const groups = useMemo(() => groupAgents(agents, filters), [agents, filters]);
+  // Crew mode: the fixed crew first; sessions (and agents outside the crew) in the command panel.
+  const crew = useMemo(() => agents.filter((a) => a.kind === 'crew').sort((a, b) => a.deskIndex - b.deskIndex), [agents]);
+  const others = useMemo(() => (crew.length > 0 ? agents.filter((a) => a.kind !== 'crew' && !a.crewId) : agents), [agents, crew.length]);
+  const groups = useMemo(() => groupAgents(others, filters), [others, filters]);
+
+  if (crew.length > 0) {
+    return (
+      <div className="py-2">
+        <section className="mb-3" aria-label={branding?.sign ?? t('app.crew.title')}>
+          <h3 className="px-3 py-1.5 font-mono text-[11px] text-ink-200">{branding?.sign ?? t('app.crew.title')}</h3>
+          <p className="px-3 pb-1.5 text-[11px] text-ink-400">{t('app.crew.hint')}</p>
+          <ul className="space-y-1 px-2">
+            {crew.map((a) => (
+              <li key={a.key} className="rounded-md border border-ink-800 bg-ink-850/60">
+                <AgentRow agent={a} now={now} onPicked={onPicked} />
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section aria-label={t('app.command.title')}>
+          <h3 className="px-3 py-1.5 font-mono text-[11px] text-ink-200">{t('app.command.title')}</h3>
+          <p className="px-3 pb-1.5 text-[11px] text-ink-400">{t('app.command.hint')}</p>
+          {groups.length === 0 ? (
+            <p className="px-3 font-mono text-[11px] text-ink-400">{t('app.command.empty')}</p>
+          ) : (
+            <SessionGroups groups={groups} now={now} onPicked={onPicked} />
+          )}
+        </section>
+      </div>
+    );
+  }
 
   if (agents.length === 0) return mode === 'demo' ? <DemoLoading /> : <LiveEmpty />;
   if (groups.length === 0) {
@@ -203,6 +238,15 @@ function AgentsTab({ mode, onPicked }: { mode: DataMode; onPicked?: () => void }
 
   return (
     <div className="py-2">
+      <SessionGroups groups={groups} now={now} onPicked={onPicked} />
+    </div>
+  );
+}
+
+function SessionGroups({ groups, now, onPicked }: { groups: ProjectGroup[]; now: number; onPicked?: () => void }) {
+  const t = useT();
+  return (
+    <>
       {groups.map((g) => (
         <section key={g.project ?? '__none'} className="mb-2" aria-label={g.project ?? t('app.agents.unknownProject')}>
           <h3 className="flex items-center gap-2 px-3 py-1.5 font-mono text-[11px] text-ink-400">
@@ -236,7 +280,7 @@ function AgentsTab({ mode, onPicked }: { mode: DataMode; onPicked?: () => void }
           </ul>
         </section>
       ))}
-    </div>
+    </>
   );
 }
 
@@ -247,8 +291,12 @@ function AgentRow({ agent, now, nested = false, onPicked }: { agent: AgentSnapsh
   const select = useOfficeStore((s) => s.select);
   const follow = useOfficeStore((s) => s.follow);
   const hover = useOfficeStore((s) => s.hover);
+  const crewMode = useOfficeStore((s) => Object.values(s.agents).some((a) => a.kind === 'crew'));
+  const name = agentName(t, agent, crewMode);
   const gone = agent.state === 'disconnected';
-  const activityLine = agent.currentTool ?? agent.currentTask;
+  const lastTask = agent.kind === 'crew' && agent.state !== 'working' && agent.state !== 'waiting' ? agent.crew?.lastEnded?.task : undefined;
+  const activityLine = agent.currentTool ?? agent.currentTask ?? lastTask;
+  const instances = agent.crew?.instances ?? 0;
   const pickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -296,17 +344,20 @@ function AgentRow({ agent, now, nested = false, onPicked }: { agent: AgentSnapsh
         nested && 'py-1.5',
       )}
     >
-      <Avatar name={agent.name} color={agent.color} size={nested ? 'sm' : 'md'} dim={gone} />
+      <Avatar name={name} color={agent.color} size={nested ? 'sm' : 'md'} dim={gone} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
-          <span className={cx('truncate text-sm font-medium', gone ? 'text-ink-400' : 'text-ink-100')}>{agent.name}</span>
+          <span className={cx('truncate text-sm font-medium', gone ? 'text-ink-400' : 'text-ink-100')}>{name}</span>
           {following && <Tag tone="brand">{t('app.agents.following')}</Tag>}
+          {instances > 1 && <Tag>×{instances}</Tag>}
           <span className="ml-auto shrink-0">
             <StateBadge state={agent.state} />
           </span>
         </span>
         <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-400">
-          <span className="truncate">{agent.role ?? (agent.kind === 'subagent' ? t('app.detail.subagent') : t('app.detail.mainAgent'))}</span>
+          <span className="truncate" title={agent.kind === 'crew' ? agent.role : undefined}>
+            {agent.crew?.title ?? agent.role ?? (agent.kind === 'subagent' ? t('app.detail.subagent') : t('app.detail.mainAgent'))}
+          </span>
           <span aria-hidden="true">·</span>
           <span className="shrink-0 font-mono">{agent.shortId}</span>
         </span>
@@ -315,11 +366,15 @@ function AgentRow({ agent, now, nested = false, onPicked }: { agent: AgentSnapsh
             <span className="text-brand" aria-hidden="true">
               &gt;{' '}
             </span>
-            {agent.currentTool ? t('app.agents.usingTool', { tool: agent.currentTool }) : (agent.currentTask ?? t('app.agents.noTask'))}
+            {agent.currentTool
+              ? t('app.agents.usingTool', { tool: agent.currentTool })
+              : (agent.currentTask ?? (lastTask ? t('app.crew.lastLine', { task: lastTask }) : t('app.agents.noTask')))}
           </span>
-          <span className="shrink-0 text-ink-400" title={formatClock(agent.lastEventAt)}>
-            {formatAgo(t, agent.lastEventAt, now)}
-          </span>
+          {agent.lastEventAt > 0 && (
+            <span className="shrink-0 text-ink-400" title={formatClock(agent.lastEventAt)}>
+              {formatAgo(t, agent.lastEventAt, now)}
+            </span>
+          )}
         </span>
       </span>
     </button>
@@ -377,7 +432,8 @@ function ActivityTab({ mode, onPicked }: { mode: DataMode; onPicked?: () => void
   return (
     <ol className="divide-y divide-ink-800" aria-label={t('app.tabs.activity')}>
       {entries.map((e) => {
-        const agent = agents[e.agentKey];
+        // Crew mode: an instance's activity belongs to its crew member (instances are not in the room).
+        const agent = (e.crewId ? agents[`crew:${e.crewId}`] : undefined) ?? agents[e.agentKey];
         const levelColor = {
           info: 'border-l-ink-600',
           success: 'border-l-state-available',

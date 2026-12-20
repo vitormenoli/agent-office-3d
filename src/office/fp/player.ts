@@ -135,3 +135,15 @@ export function pickNearby<T extends Vec2>(p: PlayerState, bodies: readonly T[],
   }
   return best;
 }
+
+/**
+ * Who E ("talk") targets: the agent being looked through, else the one nearby. Crew members
+ * are not sessions (they aggregate instances) and have no chat, so E ignores them entirely.
+ */
+export function talkTarget(
+  s: { viewMode: string; viewAgentKey: string | null; nearbyKey: string | null; agents: Readonly<Record<string, { kind: string } | undefined>> },
+): string | null {
+  const key = s.viewMode === 'agentView' ? s.viewAgentKey : s.nearbyKey;
+  if (!key || s.agents[key]?.kind === 'crew') return null;
+  return key;
+}

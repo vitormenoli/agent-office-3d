@@ -27,7 +27,13 @@ export function Characters() {
     };
   }, [crowd]);
 
-  const visible = useMemo(() => Object.values(agents).filter((a) => variant === 'preview' || matchesFilters(a, filters)), [agents, filters, variant]);
+  const crewMode = useMemo(() => Object.values(agents).some((a) => a.kind === 'crew'), [agents]);
+  const visible = useMemo(() => {
+    const all = Object.values(agents);
+    // Crew mode: only the fixed crew is in the room; sessions and instances live in the side panel.
+    if (crewMode) return all.filter((a) => a.kind === 'crew');
+    return all.filter((a) => variant === 'preview' || matchesFilters(a, filters));
+  }, [agents, crewMode, filters, variant]);
 
   useEffect(() => {
     const keys = new Set(visible.map((a) => a.key));
@@ -54,7 +60,8 @@ export function Characters() {
         {crowd.list().map((sim) => (
           <Character key={sim.key} sim={sim} agent={agents[sim.key] ?? sim.data} showLabels={showLabels} shadows={config.shadows} />
         ))}
-        {variant === 'app' && <PlayerAvatar shadows={config.shadows} />}
+        {/* Crew mode: only the six crew members are in the room (no "you" avatar). */}
+        {variant === 'app' && !crewMode && <PlayerAvatar shadows={config.shadows} />}
       </group>
     </LabelLayoutContext.Provider>
   );

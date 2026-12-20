@@ -56,6 +56,9 @@ real — movidos por eventos reais de hooks do Claude Code, inteiramente na sua 
 
 Toda troca entre a visão geral, a primeira pessoa e os olhos do agente é uma transição suave de 0,5 s.
 
+Nomes, visuais e a placa do escritório fixos para os seus próprios subagentes (modo equipe):
+[docs/crew.md](docs/crew.md).
+
 > A documentação detalhada em `docs/` está em inglês. Este README resume tudo o que você precisa em
 > português.
 

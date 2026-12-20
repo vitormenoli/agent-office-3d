@@ -18,6 +18,8 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brandingOf, type Crew } from '../shared/crew.ts';
+import { crewKey } from '../shared/roster.ts';
 import { OfficeEngine, type EngineOptions } from '../shared/engine.ts';
 import {
   DEFAULT_HOST,
@@ -82,6 +84,8 @@ export interface StartServerOptions {
   chatAdapters?: AgentChatAdapter[];
   /** Max chat requests per minute. Default 30. */
   chatRateLimit?: number;
+  /** Fixed agent identities and office sign (crew.json). */
+  crew?: Crew | null;
   /** Engine tuning (tests). */
   engineOptions?: Partial<EngineOptions>;
   /** Ingest rate limit. Default 1000 requests / 10 s. */
@@ -122,6 +126,7 @@ type ErrorCode =
   | 'chat_disabled'
   | 'unknown_agent'
   | 'simulated_agent'
+  | 'crew_member'
   | 'unsupported_provider'
   | 'busy'
   | 'internal_error';
@@ -172,7 +177,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
 
   const logger = opts.logger ?? createLogger({ quiet: opts.quiet, verbose: opts.verbose });
   const token = opts.token;
-  const engine = new OfficeEngine(opts.engineOptions);
+  const engine = new OfficeEngine({ crew: opts.crew?.agents, ...opts.engineOptions });
   const staticHandler = createStaticHandler(opts.staticDir === undefined ? defaultStaticDir() : opts.staticDir);
   const rate = opts.rateLimit ?? RATE_LIMIT;
   const limiter = new FixedWindowLimiter(rate.limit, rate.windowMs);
@@ -295,8 +300,11 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       return sendError(res, 400, 'invalid_json');
     }
     if (!parsed) return sendError(res, 400, 'invalid_payload');
+    // Crew members aggregate instances: they are not sessions, so they never chat (nor get a slot).
+    if (agentKey.startsWith(crewKey(''))) return sendError(res, 409, 'crew_member');
     const agent = engine.snapshot().agents.find((a) => a.key === agentKey);
     if (!agent) return sendError(res, 404, 'unknown_agent');
+    if (agent.kind === 'crew') return sendError(res, 409, 'crew_member');
     if (agent.simulated) return sendError(res, 409, 'simulated_agent');
     const adapter = chatAdapter(agent.provider);
     if (!adapter) return sendError(res, 400, 'unsupported_provider');
@@ -418,7 +426,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   server.keepAliveTimeout = 5_000;
   server.on('clientError', handleClientError);
 
-  const hub = createWsHub({ engine, serverVersion: SERVER_VERSION, providers, logger });
+  const hub = createWsHub({ engine, serverVersion: SERVER_VERSION, providers, logger, branding: brandingOf(opts.crew) });
 
   server.on('upgrade', (req: IncomingMessage, socket, head: Buffer) => {
     socket.on('error', () => socket.destroy());

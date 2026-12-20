@@ -112,6 +112,35 @@ describe('DetailPanel', () => {
     act(() => useOfficeStore.getState().setConnection({ status: 'reconnecting' }));
     expect(container.textContent).toContain('Offline — showing last known state');
   });
+
+  it('normal mode: a session keeps its desk and its subagents as they are', () => {
+    const s = useOfficeStore.getState();
+    s.upsertAgent(agent({ key: 'c:s1:x', kind: 'subagent', sessionId: 's1', name: 'Brendan', parentKey: 'c:s1', deskIndex: 8 }));
+    s.select('c:s1');
+    render(<DetailPanel onClose={() => {}} />);
+    expect(container.textContent).toContain('Desk');
+    expect(container.textContent).toContain('Subagents (1)');
+    act(() => button('Brendan').click());
+    expect(useOfficeStore.getState().selectedKey).toBe('c:s1:x');
+  });
+
+  it('crew mode: a session links to crew members, not to hidden instances, and shows no desk', () => {
+    const s = useOfficeStore.getState();
+    const crew = { id: 'astrid', instances: 2, tasksCompleted: 0 };
+    s.upsertAgent(agent({ key: 'crew:astrid', kind: 'crew', sessionId: 'crew:astrid', name: 'Astrid', deskIndex: 1, crew }));
+    for (const id of ['a1', 'a2']) {
+      s.upsertAgent(agent({ key: `c:s1:${id}`, kind: 'subagent', sessionId: 's1', name: 'Astrid', parentKey: 'c:s1', crewId: 'astrid', deskIndex: 7 }));
+    }
+    s.upsertAgent(agent({ key: 'c:s1:x', kind: 'subagent', sessionId: 's1', name: 'Brendan', parentKey: 'c:s1', deskIndex: 8 }));
+    s.select('c:s1');
+    render(<DetailPanel onClose={() => {}} />);
+    expect(container.textContent).toContain('Subagents (2)');
+    expect(container.textContent).not.toContain('Desk');
+    act(() => button('Astrid').click());
+    expect(useOfficeStore.getState().selectedKey).toBe('crew:astrid');
+    expect(container.textContent).toContain('Desk');
+    expect(container.textContent).not.toContain('Talk');
+  });
 });
 
 describe('Sidebar', () => {

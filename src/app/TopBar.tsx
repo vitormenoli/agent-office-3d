@@ -253,7 +253,10 @@ function AgentCounter() {
   const t = useT();
   const agents = useOfficeStore((s) => s.agents);
   const { active, total } = useMemo(() => {
-    const list = Object.values(agents);
+    const all = Object.values(agents);
+    // Crew mode: count the crew members only (sessions are in the command panel).
+    const crew = all.filter((a) => a.kind === 'crew');
+    const list = crew.length > 0 ? crew : all;
     return { active: list.filter((a) => isActive(a.state)).length, total: list.length };
   }, [agents]);
   const full = t('app.counter', { active, total });

@@ -14,6 +14,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import {
   REQUIRED_DEPENDENCIES,
   checkPort,
+  isBuildStale,
   missingDependencies,
   portBusyMessage,
   probeAgentOffice,
@@ -127,6 +128,25 @@ describe('scripts/lib/preflight.mjs', () => {
 });
 
 /* ------------------------------- npm start ------------------------------- */
+
+describe('isBuildStale', () => {
+  it('detects sources newer than the build, in nested folders too', () => {
+    const write = (rel: string, seconds: number): string => {
+      const file = path.join(tmp, rel);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, '');
+      fs.utimesSync(file, seconds, seconds);
+      return file;
+    };
+    write('src/office/look.ts', 1000);
+    const outputs = [write('dist/index.html', 2000), write('dist-server/server.mjs', 3000)];
+    expect(isBuildStale(tmp, outputs)).toBe(false);
+    write('src/office/look.ts', 2500); // newer than the UI only
+    expect(isBuildStale(tmp, outputs)).toBe(true);
+    write('src/office/look.ts', 1000);
+    expect(isBuildStale(tmp, [...outputs, path.join(tmp, 'missing')])).toBe(true);
+  });
+});
 
 describe('scripts/start.mjs port handling (spawned)', () => {
   it('a port busy with another program -> clear message, exit 1, nothing built or started', async () => {

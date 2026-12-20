@@ -1,5 +1,5 @@
 /** Formatting helpers for the app shell (pure, locale-aware through the provided `t`). */
-import type { ActivityEntry, AgentState } from '../../shared/protocol.ts';
+import type { ActivityEntry, AgentSnapshot, AgentState } from '../../shared/protocol.ts';
 
 export type TFn = (key: string, params?: Record<string, string | number>) => string;
 /** Returns the raw (English) template of a message key, or undefined if the key does not exist. */
@@ -39,6 +39,15 @@ export function secondsUntil(ts: number | undefined, now: number): number {
 
 export function shortSession(id: string): string {
   return id.length > 8 ? id.slice(0, 8) : id;
+}
+
+/**
+ * Name shown for an agent. In crew mode a main session is not a character in the room,
+ * only the coordinator in the command panel: it gets a plain label instead of a generated
+ * friendly name (sessions stay distinguishable by their short id).
+ */
+export function agentName(t: TFn, agent: Pick<AgentSnapshot, 'kind' | 'name'>, crewMode: boolean): string {
+  return crewMode && agent.kind === 'main' ? t('app.command.mainSession') : agent.name;
 }
 
 export function isActive(state: AgentState): boolean {

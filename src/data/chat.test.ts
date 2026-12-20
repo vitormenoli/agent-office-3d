@@ -54,6 +54,17 @@ afterEach(() => {
 });
 
 describe('agent chat (client)', () => {
+  it('crew mode: a crew member has no session of its own, so its chat never opens', () => {
+    const st = useOfficeStore.getState();
+    st.upsertAgent(agent({ key: 'crew:stoico', kind: 'crew', sessionId: 'crew:stoico', name: 'Stoico', crew: { id: 'stoico', instances: 0, tasksCompleted: 0 } }));
+    st.upsertAgent(agent());
+    useOfficeStore.getState().openChat('crew:stoico');
+    expect(useOfficeStore.getState().chatKey).toBeNull();
+    // Agents with a real session keep their chat (main session in the command panel).
+    useOfficeStore.getState().openChat(KEY);
+    expect(useOfficeStore.getState().chatKey).toBe(KEY);
+  });
+
   it('demo mode answers locally, typed and marked as demo, without any request', async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn();

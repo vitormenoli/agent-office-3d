@@ -486,6 +486,82 @@ export function logoTexture(): THREE.CanvasTexture {
   );
 }
 
+/** Carved wooden sign with the crew's text and one round shield per member. */
+export function signTexture(text: string, colors: readonly string[]): THREE.CanvasTexture {
+  return canvasTexture(
+    `sign:${text}:${colors.join()}`,
+    1280,
+    392,
+    (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      roundRect(ctx, 6, 6, w - 12, h - 12, 30);
+      ctx.clip();
+      // planks and grain
+      const rng = mulberry32(41);
+      const plank = h / 4;
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = ['#5b3a22', '#664228', '#57371f', '#614026'][i];
+        ctx.fillRect(0, i * plank, w, plank);
+        ctx.strokeStyle = 'rgba(30,16,8,0.22)';
+        ctx.lineWidth = 2;
+        for (let j = 0; j < 7; j++) {
+          const y = i * plank + rng() * plank;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.bezierCurveTo(w * 0.3, y + rng() * 14 - 7, w * 0.7, y + rng() * 14 - 7, w, y);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(20,10,5,0.55)';
+        ctx.fillRect(0, i * plank - 2, w, 4);
+      }
+      ctx.restore();
+      // iron edge with rivets
+      roundRect(ctx, 14, 14, w - 28, h - 28, 24);
+      ctx.lineWidth = 16;
+      ctx.strokeStyle = '#2d2b2a';
+      ctx.stroke();
+      ctx.fillStyle = '#8d8a85';
+      for (const x of [34, w / 2, w - 34]) {
+        for (const y of [34, h - 34]) {
+          ctx.beginPath();
+          ctx.arc(x, y, 9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // text, shrunk to fit
+      const shields = colors.slice(0, 12);
+      const cy = shields.length ? h * 0.4 : h / 2;
+      let size = 150;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      do ctx.font = `700 ${size}px ${SANS}`;
+      while (ctx.measureText(text).width > w - 130 && (size -= 4) > 24);
+      ctx.fillStyle = 'rgba(20,10,5,0.8)';
+      ctx.fillText(text, w / 2 + 4, cy + 6);
+      ctx.fillStyle = '#ffd98a';
+      ctx.fillText(text, w / 2, cy);
+      // shields
+      const gap = Math.min(110, (w - 160) / Math.max(1, shields.length));
+      shields.forEach((c, i) => {
+        const x = w / 2 + (i - (shields.length - 1) / 2) * gap;
+        const y = h * 0.74;
+        const disc = (r: number, fill: string) => {
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = fill;
+          ctx.fill();
+        };
+        disc(38, '#2d2b2a');
+        disc(32, c);
+        disc(12, '#2d2b2a');
+        disc(8, '#c9c4ba');
+      });
+    },
+    { text: true },
+  );
+}
+
 export function posterTexture(variant: number): THREE.CanvasTexture {
   return canvasTexture(
     `poster-${variant}`,
