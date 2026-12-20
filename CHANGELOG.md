@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `npm start` on a busy port (and the other early exits in `scripts/start.mjs`) now exits with the
+  intended code on Windows with Node 24 instead of crashing in libuv while the port-probe handle
+  was still closing. CI now also runs Windows with Node 24 (#22).
+
 ## [0.2.0] — 2026-12-15
 
 ### Added

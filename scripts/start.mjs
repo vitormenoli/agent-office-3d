@@ -111,86 +111,100 @@ function openBrowser(url) {
   }
 }
 
-// Already running? Just open it.
-const existing = await health();
-if (existing) {
-  console.log(`\n  Agent Office 3D v${existing.version} is already running at ${baseUrl}`);
-  console.log(`  Office: ${officeUrl}\n`);
-  openBrowser(officeUrl);
-  process.exit(0);
-}
-
-// Something else on our port? Say so clearly instead of building and failing later.
-const portState = await checkPort(port, bindHost);
-if (portState === 'in-use') {
-  // Re-check once: an Agent Office service may have just finished starting.
-  if (await health(1500)) {
-    console.log(`\n  Agent Office 3D is already running at ${baseUrl}\n  Office: ${officeUrl}\n`);
+// Everything below runs inside main() so the early exits can set
+// process.exitCode and return, letting the event loop drain, instead of
+// calling process.exit(): on Windows with Node 24, exiting while the
+// port-probe handle is still closing crashes in libuv instead of exiting
+// with the intended code (#22).
+async function main() {
+  // Already running? Just open it.
+  const existing = await health();
+  if (existing) {
+    console.log(`\n  Agent Office 3D v${existing.version} is already running at ${baseUrl}`);
+    console.log(`  Office: ${officeUrl}\n`);
     openBrowser(officeUrl);
-    process.exit(0);
+    return;
   }
-  console.error(`\n${indent(portBusyMessage(port, { configFile: configPath() }))}\n`);
-  process.exit(1);
-}
-if (portState === 'denied') {
-  console.error(`\n  Permission denied while binding to ${bindHost}:${port}. Choose another port (see "port" in ${configPath()}).\n`);
-  process.exit(1);
-}
 
-const needsBuild = forceBuild || !fs.existsSync(UI_INDEX) || !fs.existsSync(SERVER_BUNDLE);
-// The built service only needs "ws" at runtime; building needs the full toolchain.
-const missing = needsBuild ? missingDependencies(ROOT) : missingDependencies(ROOT, ['ws']);
-if (missing.length > 0) {
-  console.error(
-    `\n  Dependencies are not installed (missing: ${missing.join(', ')}).\n` +
-      `  Run "npm install" in ${ROOT}, then "npm start" again (or "npm run setup" for the guided setup).\n`,
-  );
-  process.exit(1);
-}
+  // Something else on our port? Say so clearly instead of building and failing later.
+  const portState = await checkPort(port, bindHost);
+  if (portState === 'in-use') {
+    // Re-check once: an Agent Office service may have just finished starting.
+    if (await health(1500)) {
+      console.log(`\n  Agent Office 3D is already running at ${baseUrl}\n  Office: ${officeUrl}\n`);
+      openBrowser(officeUrl);
+      return;
+    }
+    console.error(`\n${indent(portBusyMessage(port, { configFile: configPath() }))}\n`);
+    process.exitCode = 1;
+    return;
+  }
+  if (portState === 'denied') {
+    console.error(`\n  Permission denied while binding to ${bindHost}:${port}. Choose another port (see "port" in ${configPath()}).\n`);
+    process.exitCode = 1;
+    return;
+  }
 
-if (needsBuild) {
-  console.log('\n  First run (or missing build): building Agent Office 3D. This takes a moment...\n');
-  const code = await run('npm run build');
-  if (code !== 0) {
-    console.error('\n  Build failed. Fix the errors above, then run "npm start" again.\n');
-    process.exit(code);
+  const needsBuild = forceBuild || !fs.existsSync(UI_INDEX) || !fs.existsSync(SERVER_BUNDLE);
+  // The built service only needs "ws" at runtime; building needs the full toolchain.
+  const missing = needsBuild ? missingDependencies(ROOT) : missingDependencies(ROOT, ['ws']);
+  if (missing.length > 0) {
+    console.error(
+      `\n  Dependencies are not installed (missing: ${missing.join(', ')}).\n` +
+        `  Run "npm install" in ${ROOT}, then "npm start" again (or "npm run setup" for the guided setup).\n`,
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  if (needsBuild) {
+    console.log('\n  First run (or missing build): building Agent Office 3D. This takes a moment...\n');
+    const code = await run('npm run build');
+    if (code !== 0) {
+      console.error('\n  Build failed. Fix the errors above, then run "npm start" again.\n');
+      process.exitCode = code;
+      return;
+    }
+  }
+
+  const child = spawn(process.execPath, [SERVER_BUNDLE, ...forwarded], { cwd: ROOT, stdio: 'inherit' });
+  let exiting = false;
+  child.on('error', (err) => {
+    console.error(`  Could not start the service: ${err.message}`);
+    exiting = true;
+    process.exitCode = 1;
+  });
+  child.on('exit', (code, signal) => {
+    exiting = true;
+    process.exitCode = code ?? (signal ? 0 : 1);
+  });
+
+  const forward = (signal) => {
+    // On Windows, Ctrl+C already reaches the child through the shared console;
+    // only force-kill if it does not exit on its own.
+    if (process.platform !== 'win32') child.kill(signal);
+    setTimeout(() => {
+      if (!exiting) child.kill('SIGKILL');
+    }, 5000).unref();
+  };
+  process.on('SIGINT', () => forward('SIGINT'));
+  process.on('SIGTERM', () => forward('SIGTERM'));
+
+  // Wait for the service, then open the browser.
+  const deadline = Date.now() + 20_000;
+  let ready = false;
+  while (!exiting && Date.now() < deadline) {
+    if (await health(800)) {
+      ready = true;
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  if (ready) {
+    openBrowser(officeUrl);
+  } else if (!exiting) {
+    console.error(`  The service did not answer at ${baseUrl}/api/health yet. Open ${officeUrl} manually once it is up.`);
   }
 }
 
-const child = spawn(process.execPath, [SERVER_BUNDLE, ...forwarded], { cwd: ROOT, stdio: 'inherit' });
-let exiting = false;
-child.on('error', (err) => {
-  console.error(`  Could not start the service: ${err.message}`);
-  process.exit(1);
-});
-child.on('exit', (code, signal) => {
-  exiting = true;
-  process.exit(code ?? (signal ? 0 : 1));
-});
-
-const forward = (signal) => {
-  // On Windows, Ctrl+C already reaches the child through the shared console;
-  // only force-kill if it does not exit on its own.
-  if (process.platform !== 'win32') child.kill(signal);
-  setTimeout(() => {
-    if (!exiting) child.kill('SIGKILL');
-  }, 5000).unref();
-};
-process.on('SIGINT', () => forward('SIGINT'));
-process.on('SIGTERM', () => forward('SIGTERM'));
-
-// Wait for the service, then open the browser.
-const deadline = Date.now() + 20_000;
-let ready = false;
-while (!exiting && Date.now() < deadline) {
-  if (await health(800)) {
-    ready = true;
-    break;
-  }
-  await new Promise((r) => setTimeout(r, 250));
-}
-if (ready) {
-  openBrowser(officeUrl);
-} else if (!exiting) {
-  console.error(`  The service did not answer at ${baseUrl}/api/health yet. Open ${officeUrl} manually once it is up.`);
-}
+await main();

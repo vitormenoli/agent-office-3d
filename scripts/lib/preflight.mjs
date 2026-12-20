@@ -24,7 +24,11 @@ export function checkPort(port, host = '127.0.0.1') {
     srv.unref();
     srv.once('error', (err) => {
       const code = err && /** @type {NodeJS.ErrnoException} */ (err).code;
-      resolve(code === 'EADDRINUSE' ? 'in-use' : code === 'EACCES' ? 'denied' : 'error');
+      const result = code === 'EADDRINUSE' ? 'in-use' : code === 'EACCES' ? 'denied' : 'error';
+      // Resolve only once the probe handle has finished closing: a caller
+      // that exits right after this (the port-busy path in start.mjs) must
+      // not race a handle that is still closing (#22).
+      srv.close(() => resolve(result));
     });
     try {
       // exclusive: do not share the handle with cluster workers; the probe must really bind.
@@ -50,11 +54,18 @@ export async function probeAgentOffice(baseUrl, timeoutMs = 1000) {
     const name = err && /** @type {Error} */ (err).name;
     return name === 'TimeoutError' || name === 'AbortError' ? { kind: 'other' } : { kind: 'none' };
   }
+  if (!res.ok) {
+    // Release the socket instead of leaving the body (and its handle)
+    // dangling for a caller that is about to exit (#22).
+    await res.body?.cancel().catch(() => {});
+    return { kind: 'other', status: res.status };
+  }
   try {
-    const body = res.ok ? await res.json() : null;
+    const body = await res.json();
     if (body && typeof body === 'object' && body.name === 'agent-office-3d') return { kind: 'agent-office', body };
   } catch {
     // not JSON -> not us
+    await res.body?.cancel().catch(() => {});
   }
   return { kind: 'other', status: res.status };
 }
