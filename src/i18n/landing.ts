@@ -243,8 +243,8 @@ export const landingMessages: Messages = {
     'landing.roadmap.kicker': 'roadmap',
     'landing.roadmap.title': 'Where the office goes next',
     'landing.roadmap.lead':
-      'v0.3 ships the OpenCode adapter, floors by folder and two new looks: castle and space station. The next steps open the office to more agents and more ways to look at their work.',
-    'landing.roadmap.now.tag': 'v0.3 · now',
+      'v0.4 turns the office into a building: a floor per project, stairs, teleport, and a village around the castle. The next steps open the office to more agents and more ways to look at their work.',
+    'landing.roadmap.now.tag': 'v0.4 · now',
     'landing.roadmap.now.title': 'Available today',
     'landing.roadmap.next.tag': 'next',
     'landing.roadmap.next.title': 'More agents',
@@ -530,8 +530,8 @@ export const landingMessages: Messages = {
     'landing.roadmap.kicker': 'roadmap',
     'landing.roadmap.title': 'Os próximos passos do escritório',
     'landing.roadmap.lead':
-      'A v0.3 traz o adaptador do OpenCode, andares por pasta e dois visuais novos: castelo e estação espacial. Os próximos passos abrem o escritório para mais agentes e mais formas de acompanhar o trabalho deles.',
-    'landing.roadmap.now.tag': 'v0.3 · agora',
+      'A v0.4 transforma o escritório num prédio: um andar por projeto, escada, teletransporte e uma vila em volta do castelo. Os próximos passos abrem o escritório para mais agentes e mais formas de acompanhar o trabalho deles.',
+    'landing.roadmap.now.tag': 'v0.4 · agora',
     'landing.roadmap.now.title': 'Disponível hoje',
     'landing.roadmap.next.tag': 'em seguida',
     'landing.roadmap.next.title': 'Mais agentes',

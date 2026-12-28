@@ -9,7 +9,7 @@ come from the community are credited here with the author's handle.
 
 ## Shipped
 
-- **Next release** — building view: closed building with a floor per project, stairs, teleport and
+- **v0.4** — building view: closed building with a floor per project, stairs, teleport and
   grounds around it (a village around the castle).
 - **v0.3** — OpenCode live monitoring (by [@JoaoV1t0r](https://github.com/JoaoV1t0r)), floors by
   folder through `companies` (by [@vellosuite](https://github.com/vellosuite)), and two extra looks

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-28
+
 ### Added
 
 - **Building view** (Settings → *Closed building*, or **B**; off by default): the office becomes a
@@ -159,6 +161,8 @@ First public release.
 - **CI** (Ubuntu Node 22/24, Windows Node 22) and GitHub Pages deployment workflows, issue and PR
   templates, Dependabot.
 
-[Unreleased]: https://github.com/vitormenoli/agent-office-3d/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/vitormenoli/agent-office-3d/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/vitormenoli/agent-office-3d/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/vitormenoli/agent-office-3d/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vitormenoli/agent-office-3d/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vitormenoli/agent-office-3d/releases/tag/v0.1.0

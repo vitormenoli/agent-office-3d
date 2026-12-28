@@ -370,6 +370,7 @@ Deep dive: [docs/architecture.md](docs/architecture.md) · adapters: [docs/adapt
 - [x] Claude Code adapter with subagents, 3D office, demo mode, EN/PT-BR (v0.1)
 - [x] First person, see as the agent, opt-in chat with a read-only copy of the agent (v0.2)
 - [x] OpenCode adapter, floors per folder, castle and space station looks (v0.3)
+- [x] Building view: a floor per project, stairs, teleport and a village around the castle (v0.4)
 - [ ] OpenAI Codex and Google Antigravity support, then other agents (OpenCode chat adapter, Gemini CLI, OpenClaw)
 - [ ] More maps: new layouts to walk around (house, spaceship)
 - [ ] Rooms per project — suggested by [@vellosuite](https://github.com/vellosuite) ([#9](https://github.com/vitormenoli/agent-office-3d/issues/9))
