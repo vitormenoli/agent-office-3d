@@ -1,7 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AgentSnapshot } from '../../shared/protocol.ts';
 import { useOfficeStore } from './store.ts';
-import { currentFloor, floorTally, onFloor, OTHER_FLOOR } from './floors.ts';
+import {
+  currentFloor,
+  floorTally,
+  freeStorey,
+  freeStoreyNumber,
+  isFreeStorey,
+  MAX_PROJECT_STOREYS,
+  onFloor,
+  OTHER_FLOOR,
+  storeyIndex,
+  storeyOf,
+  storeys,
+} from './floors.ts';
 
 function agent(key: string, over: Partial<AgentSnapshot> = {}): AgentSnapshot {
   return {
@@ -87,5 +99,40 @@ describe('store: floor', () => {
   it('forgets the floors of the previous data source', () => {
     useOfficeStore.getState().clearAll();
     expect(useOfficeStore.getState().connection.floors).toEqual([]);
+  });
+});
+
+describe('storeys of the building view', () => {
+  it('has one storey per company plus Other, and always a few to climb', () => {
+    expect(storeys(['Acme', 'Beta'], [])).toEqual(['Acme', 'Beta', OTHER_FLOOR]);
+    expect(storeys(['Acme'], [])).toEqual(['Acme', OTHER_FLOOR, freeStorey(1)]);
+    expect(storeys([], [])).toEqual([freeStorey(1), freeStorey(2), freeStorey(3)]);
+    expect(isFreeStorey(freeStorey(2))).toBe(true);
+    expect(freeStoreyNumber(freeStorey(2))).toBe(2);
+    expect(isFreeStorey(OTHER_FLOOR)).toBe(false);
+  });
+
+  it('gives each project a storey without companies, oldest at the bottom, the extra ones in Other', () => {
+    const agents = Array.from({ length: MAX_PROJECT_STOREYS + 2 }, (_, i) => agent(`a${i}`, { projectName: `p${i}`, createdAt: 100 - i }));
+    const list = storeys([], agents);
+    expect(list).toEqual(['p6', 'p5', 'p4', 'p3', 'p2', OTHER_FLOOR]);
+    expect(storeyOf(agents[6], [], list)).toBe('p6');
+    expect(storeyOf(agents[0], [], list)).toBe(OTHER_FLOOR);
+    // a project that shows up later goes on top of the ones already there
+    expect(storeys([], [agent('a', { projectName: 'z', createdAt: 1 }), agent('b', { projectName: 'a', createdAt: 2 })]).slice(0, 2)).toEqual(['z', 'a']);
+  });
+
+  it('opens the building on the floor of the agent picked in the sidebar', () => {
+    const s = useOfficeStore.getState();
+    s.setConnection({ floors: [] });
+    s.updateSettings({ building: true });
+    s.upsertAgent(agent('one', { projectName: 'web', createdAt: 1 }));
+    s.upsertAgent(agent('two', { projectName: 'api', createdAt: 2 }));
+    expect(useOfficeStore.getState().wholeBuilding).toBe(true);
+    s.select('two');
+    expect(useOfficeStore.getState()).toMatchObject({ floor: 'api', wholeBuilding: false });
+    expect(storeyIndex(['web', 'api'], 'api')).toBe(1);
+    expect(storeyIndex(['web', 'api'], 'gone')).toBe(0);
+    s.updateSettings({ building: false });
   });
 });

@@ -8,16 +8,16 @@ import { buildWorkspace } from './workspace.ts';
 import { buildZones } from './zones.ts';
 
 /** All static furniture, batched into a few dozen InstancedMeshes. */
-export function StaticFurniture({ detail, glow }: { detail: boolean; glow: number }) {
+export function StaticFurniture({ detail, glow, storey = false }: { detail: boolean; glow: number; storey?: boolean }) {
   const meshes = useMemo(() => {
     const kit = new Kit({ detail, glow });
-    buildRoom(kit);
+    buildRoom(kit, storey);
     buildWorkspace(kit);
     buildZones(kit);
-    if (activeTheme() === 'castle') buildCastle(kit);
-    if (activeTheme() === 'space') buildStation(kit);
+    if (activeTheme() === 'castle') buildCastle(kit, storey);
+    if (activeTheme() === 'space') buildStation(kit, storey);
     return kit.build();
-  }, [detail, glow]);
+  }, [detail, glow, storey]);
 
   useEffect(() => () => meshes.forEach((m) => m.dispose()), [meshes]);
 

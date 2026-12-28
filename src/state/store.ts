@@ -6,7 +6,7 @@
  */
 import { create } from 'zustand';
 import { DEFAULT_THEME, isThemeId, type ThemeId } from '../office/themes.ts';
-import { floorOf } from './floors.ts';
+import { floorOf, storeyOf, storeys } from './floors.ts';
 import { canChatWith } from '../../shared/chat.ts';
 import type { ActivityEntry, AgentSnapshot, OfficeSnapshot, ProviderId } from '../../shared/protocol.ts';
 
@@ -40,7 +40,12 @@ export interface Settings {
   sidebarOpen: boolean;
   /** Look of the office (same layout in all of them). */
   theme: ThemeId;
+  /** Closed building with every floor stacked, instead of the open diorama. */
+  building: boolean;
 }
+
+/** Where a first-person teleport goes: a storey (0 = ground floor) or the grounds. */
+export type TeleportTarget = number | 'outside';
 
 export interface Filters {
   project: string | null;
@@ -100,6 +105,12 @@ export interface OfficeStore {
   filters: Filters;
   /** Floor chosen in the floor bar (company name or OTHER_FLOOR); null: not chosen yet. */
   floor: string | null;
+  /** Building view: the camera shows the whole building, not one floor of it. */
+  wholeBuilding: boolean;
+  /** Building view: the player walks outside, on the grounds. */
+  playerOutside: boolean;
+  /** Last teleport asked for in first person (building view). */
+  teleport: { to: TeleportTarget; nonce: number } | null;
   settings: Settings;
   cameraCommand: CameraCommand | null;
   viewMode: ViewMode;
@@ -127,7 +138,12 @@ export interface OfficeStore {
 
   // UI actions
   select: (key: string | null) => void;
+  /** Show a floor (in the building view, opens the building on it). */
   setFloor: (floor: string | null) => void;
+  /** The player walked onto a floor: the overview framing does not change. */
+  visitFloor: (floor: string, outside: boolean) => void;
+  setWholeBuilding: (whole: boolean) => void;
+  teleportTo: (to: TeleportTarget) => void;
   follow: (key: string | null) => void;
   hover: (key: string | null) => void;
   setFilters: (patch: Partial<Filters>) => void;
@@ -175,6 +191,7 @@ export const DEFAULT_SETTINGS: Settings = {
   locale: 'en',
   sidebarOpen: true,
   theme: DEFAULT_THEME,
+  building: false,
 };
 
 function loadSettings(): Settings {
@@ -206,6 +223,7 @@ export function sanitizeSettings(raw: unknown, base: Settings): Settings {
     locale: LOCALES.includes(r.locale as Locale) ? (r.locale as Locale) : base.locale,
     sidebarOpen: bool(r.sidebarOpen, base.sidebarOpen),
     theme: isThemeId(r.theme) ? r.theme : base.theme,
+    building: bool(r.building, base.building),
   };
 }
 
@@ -220,6 +238,9 @@ function saveSettings(s: Settings): void {
 export const useOfficeStore = create<OfficeStore>()((set, get) => ({
   connection: { mode: 'demo', status: 'idle', attempts: 0, providers: [], floors: [] },
   floor: null,
+  wholeBuilding: true,
+  playerOutside: false,
+  teleport: null,
   agents: {},
   activity: [],
   selectedKey: null,
@@ -311,9 +332,15 @@ export const useOfficeStore = create<OfficeStore>()((set, get) => ({
   select: (key) =>
     set((s) => {
       const a = key ? s.agents[key] : undefined;
-      return { selectedKey: key, ...(a && s.connection.floors.length > 0 ? { floor: floorOf(a) } : {}) };
+      if (!a) return { selectedKey: key };
+      const companies = s.connection.floors;
+      if (s.settings.building) return { selectedKey: key, floor: storeyOf(a, companies, storeys(companies, Object.values(s.agents))), wholeBuilding: false };
+      return { selectedKey: key, ...(companies.length > 0 ? { floor: floorOf(a) } : {}) };
     }),
-  setFloor: (floor) => set({ floor }),
+  setFloor: (floor) => set({ floor, wholeBuilding: false }),
+  visitFloor: (floor, outside) => set((s) => (s.floor === floor && s.playerOutside === outside ? s : { floor, playerOutside: outside })),
+  setWholeBuilding: (whole) => set((s) => (s.wholeBuilding === whole ? s : { wholeBuilding: whole })),
+  teleportTo: (to) => set((s) => ({ teleport: { to, nonce: (s.teleport?.nonce ?? 0) + 1 } })),
   follow: (key) => set({ followKey: key }),
   hover: (key) => set({ hoveredKey: key }),
   setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
@@ -321,7 +348,8 @@ export const useOfficeStore = create<OfficeStore>()((set, get) => ({
     set((s) => {
       const settings = { ...s.settings, ...patch };
       saveSettings(settings);
-      return { settings };
+      // the building opens on its outside
+      return { settings, ...(settings.building && !s.settings.building ? { wholeBuilding: true } : {}) };
     }),
   camera: (type) => set((s) => ({ cameraCommand: { type, nonce: (s.cameraCommand?.nonce ?? 0) + 1 } })),
   focus: (key) => set((s) => ({ cameraCommand: { type: 'focus', key, nonce: (s.cameraCommand?.nonce ?? 0) + 1 } })),

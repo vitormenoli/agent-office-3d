@@ -51,18 +51,21 @@ export function wallPieces(from: number, to: number, openings: Opening[], height
 const T = WALL.thickness;
 const H = WALL.height;
 
-export function buildRoom(kit: Kit): void {
+/** `storey`: one floor of the building view, which has its own slabs and a stair tower behind the door. */
+export function buildRoom(kit: Kit, storey = false): void {
   // Floating slab (two tiers for a chunky diorama base)
   const sw = SLAB.maxX - SLAB.minX;
   const sd = SLAB.maxZ - SLAB.minZ;
   const scx = (SLAB.maxX + SLAB.minX) / 2;
   const scz = (SLAB.maxZ + SLAB.minZ) / 2;
   const shell = SHELLS[activeTheme()]();
-  kit.box('matte', shell.slab, sw, SLAB.thickness, sd, scx, -SLAB.thickness / 2 - 0.002, scz, { cast: false });
-  kit.box('matte', shell.slabBase, sw - 0.5, 0.25, sd - 0.5, scx, -SLAB.thickness - 0.125, scz, { cast: false });
-  // warm wood trim along the open front edges
-  kit.box('satin', PALETTE.walnut, 0.06, 0.06, sd, SLAB.maxX - 0.03, -0.028, scz, { cast: false });
-  kit.box('satin', PALETTE.walnut, sw, 0.06, 0.06, scx, -0.028, SLAB.maxZ - 0.03, { cast: false });
+  if (!storey) {
+    kit.box('matte', shell.slab, sw, SLAB.thickness, sd, scx, -SLAB.thickness / 2 - 0.002, scz, { cast: false });
+    kit.box('matte', shell.slabBase, sw - 0.5, 0.25, sd - 0.5, scx, -SLAB.thickness - 0.125, scz, { cast: false });
+    // warm wood trim along the open front edges
+    kit.box('satin', PALETTE.walnut, 0.06, 0.06, sd, SLAB.maxX - 0.03, -0.028, scz, { cast: false });
+    kit.box('satin', PALETTE.walnut, sw, 0.06, 0.06, scx, -0.028, SLAB.maxZ - 0.03, { cast: false });
+  }
 
   // Back wall (z = -9, spans x). Body z ∈ [-9.2, -9.0].
   const bz = BACK_WALL.z - T / 2;
@@ -102,7 +105,7 @@ export function buildRoom(kit: Kit): void {
   kit.rbox('satin', PALETTE.charcoal, 0.04, 0.16, 0.42, 0.02, cx + 0.01, DOOR.height + 0.32, DOOR.z);
   kit.box('glow', shell.exit, 0.005, 0.07, 0.3, cx + 0.032, DOOR.height + 0.32, DOOR.z);
   // Dark vestibule behind the door opening (characters come from / go into it)
-  kit.box('matte', '#121311', 1.2, DOOR.height + 0.3, DOOR.width + 0.4, LEFT_WALL.x - T - 0.25 - 0.6, (DOOR.height + 0.3) / 2, DOOR.z, { cast: false });
+  if (!storey) kit.box('matte', '#121311', 1.2, DOOR.height + 0.3, DOOR.width + 0.4, LEFT_WALL.x - T - 0.25 - 0.6, (DOOR.height + 0.3) / 2, DOOR.z, { cast: false });
 
   // Meeting room glass partition frames
   const gy = 2.4;

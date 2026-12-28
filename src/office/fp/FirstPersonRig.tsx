@@ -14,10 +14,14 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { canChatWith } from '../../../shared/chat.ts';
 import { isTypingTarget } from '../../app/hooks.ts';
-import { useOfficeStore } from '../../state/store.ts';
+import { storeyIndex } from '../../state/floors.ts';
+import { useOfficeStore, type TeleportTarget } from '../../state/store.ts';
+import { ARRIVAL_OUTSIDE, arrivalAt, isOutside, STOREY, surfaceAt } from '../building/plan.ts';
+import { building, setBase } from '../building/runtime.ts';
+import { activeTheme } from '../materials.ts';
 import { useScene } from '../runtime.ts';
 import { agentLook, FALLBACK_EYE, type AgentLook } from './agentAnchor.ts';
-import { applyLook, EYE_HEIGHT, pickNearby, stepPlayer, type MoveInput } from './player.ts';
+import { applyLook, createPlayer, EYE_HEIGHT, pickNearby, stepPlayer, type MoveInput, type Walkable } from './player.ts';
 import { easeInOut, fp, TRANSITION_S } from './runtime.ts';
 import { getNavGrid } from '../nav/index.ts';
 
@@ -40,6 +44,43 @@ const newPose = (): Pose => ({ pos: new THREE.Vector3(), quat: new THREE.Quatern
 
 /** Set by code that releases the mouse on purpose (e.g. to type in the chat) so the unlock doesn't exit. */
 export const pointerLockGuard = { keepViewOnUnlock: false };
+
+/** The building as the player walks it: offices, stairs and grounds. */
+const buildingWalk: Walkable = {
+  isWalkable: (x, z) => surfaceAt(buildingWorld(), x, z, fp.player.y) !== null,
+  moved: (x, z) => {
+    fp.player.y = surfaceAt(buildingWorld(), x, z, fp.player.y) ?? fp.player.y;
+  },
+};
+const buildingWorld = () => ({ theme: activeTheme(), levels: building.ids.length, office: getNavGrid() });
+
+/** Storey the player is on (the nearest one while on the stairs). */
+const playerLevel = () => THREE.MathUtils.clamp(Math.round(fp.player.y / STOREY), 0, Math.max(0, building.ids.length - 1));
+
+/** The player's storey becomes the one drawn at world y = 0; the eyes move with it, so nothing jumps. */
+function syncStorey(): void {
+  building.outside = isOutside(fp.player.x, fp.player.z);
+  const level = playerLevel();
+  setBase(level * STOREY);
+  if (building.ids[level] !== undefined) useOfficeStore.getState().visitFloor(building.ids[level], building.outside);
+}
+
+function placePlayer(to: TeleportTarget): void {
+  const at = to === 'outside' ? ARRIVAL_OUTSIDE : arrivalAt(THREE.MathUtils.clamp(to, 0, Math.max(0, building.ids.length - 1)));
+  Object.assign(fp.player, { ...at, pitch: to === 'outside' ? 0.12 : -0.08, speed: 0 });
+  syncStorey();
+}
+
+/** Entering: at the gate from the view of the whole building, else on the floor on screen. */
+function startPosition(): void {
+  const st = useOfficeStore.getState();
+  if (building.on) {
+    const level = storeyIndex(building.ids, st.floor);
+    if (st.wholeBuilding) placePlayer('outside');
+    else if (building.outside || playerLevel() !== level || !buildingWalk.isWalkable(fp.player.x, fp.player.z)) placePlayer(level);
+    else syncStorey();
+  } else if (fp.player.y !== 0 || !getNavGrid().isWalkable(fp.player.x, fp.player.z)) Object.assign(fp.player, createPlayer());
+}
 
 export function FirstPersonRig() {
   const { crowd } = useScene();
@@ -84,6 +125,8 @@ export function FirstPersonRig() {
         snapshot(exitEye.current);
         fp.phase = 'exit';
         fp.t = 0;
+        // back to the view that matches where the player is
+        if (building.on) useOfficeStore.getState().setWholeBuilding(building.outside);
       }
       if (document.pointerLockElement === gl.domElement) {
         pointerLockGuard.keepViewOnUnlock = true;
@@ -99,6 +142,7 @@ export function FirstPersonRig() {
           persp.quaternion.copy(ortho.quaternion);
           set({ camera: persp });
         }
+        startPosition();
         fp.phase = 'enter';
         fp.entered = true;
         fp.t = 0;
@@ -120,6 +164,15 @@ export function FirstPersonRig() {
       fp.t = 0;
     }
   }, [viewMode, viewAgentKey, gl, ortho, persp, set]);
+
+  // Teleport (building view). Requests made before this scene existed are ignored.
+  const teleport = useOfficeStore((s) => s.teleport);
+  const handledTeleport = useRef(teleport?.nonce ?? 0);
+  useEffect(() => {
+    if (!teleport || teleport.nonce === handledTeleport.current) return;
+    handledTeleport.current = teleport.nonce;
+    if (building.on && fp.phase === 'fp') placePlayer(teleport.to);
+  }, [teleport]);
 
   /* ------------------------------ input ------------------------------------- */
   useEffect(() => {
@@ -169,6 +222,11 @@ export function FirstPersonRig() {
           return;
         }
       }
+      const to = building.on && st.viewMode === 'firstPerson' && !e.repeat ? teleportKey(e.code) : null;
+      if (to !== null) {
+        e.preventDefault();
+        st.teleportTo(to);
+      }
       if (MOVE_CODES.has(e.code)) e.preventDefault();
     };
     const onKeyUp = (e: KeyboardEvent) => keys.current.delete(e.code);
@@ -208,7 +266,7 @@ export function FirstPersonRig() {
   /* ------------------------------ helpers ------------------------------------ */
   const eyePose = (out: Pose) => {
     const p = fp.player;
-    out.pos.set(p.x, EYE_HEIGHT, p.z);
+    out.pos.set(p.x, p.y - building.base + EYE_HEIGHT, p.z);
     tmp.e.set(p.pitch, p.yaw + Math.PI, 0, 'YXZ');
     out.quat.setFromEuler(tmp.e);
     out.fov = FOV_PLAYER;
@@ -277,7 +335,7 @@ export function FirstPersonRig() {
       persp.fov = a.fov;
     }
     persp.near = 0.05;
-    persp.far = 200;
+    persp.far = building.on ? 400 : 200;
   };
 
   const setHeadHidden = (hide: boolean) => {
@@ -302,7 +360,9 @@ export function FirstPersonRig() {
     const p = fp.player;
 
     // Bodies the player collides with / can interact with.
-    const bodies = crowd.list().filter((s) => !s.leaving && s.state !== 'disconnected' && s.fade > 0.3 && s.phase !== 'gone');
+    // On the stairs or outside there is nobody to bump into.
+    const alone = building.on && (building.outside || Math.abs(p.y - building.base) > 0.6);
+    const bodies = alone ? [] : crowd.list().filter((s) => !s.leaving && s.state !== 'disconnected' && s.fade > 0.3 && s.phase !== 'gone');
 
     if (fp.phase === 'fp') {
       const k = keys.current;
@@ -314,7 +374,8 @@ export function FirstPersonRig() {
       const turn = (k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0);
       const tilt = (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0);
       if (turn || tilt) applyLook(p, -turn * TURN_SPEED * dt / 0.0022, -tilt * TURN_SPEED * 0.6 * dt / 0.0022);
-      stepPlayer(p, input, dt, getNavGrid(), bodies);
+      stepPlayer(p, input, dt, building.on ? buildingWalk : getNavGrid(), bodies);
+      if (building.on) syncStorey();
       const near = pickNearby(p, bodies);
       st.setNearby(near ? near.key : null);
     } else {
@@ -380,6 +441,20 @@ export function FirstPersonRig() {
 }
 
 const MOVE_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
+
+/** 1-9: storey · 0: outside · Page Up / Page Down: one storey up / down. */
+function teleportKey(code: string): TeleportTarget | null {
+  const levels = building.ids.length;
+  const digit = /^(?:Digit|Numpad)(\d)$/.exec(code);
+  if (digit) {
+    const n = Number(digit[1]);
+    return n === 0 ? 'outside' : n <= levels ? n - 1 : null;
+  }
+  const level = playerLevel();
+  if (code === 'PageUp') return building.outside ? 0 : level + 1 < levels ? level + 1 : null;
+  if (code === 'PageDown') return building.outside ? null : level > 0 ? level - 1 : 'outside';
+  return null;
+}
 
 function requestLock(el: HTMLCanvasElement) {
   try {

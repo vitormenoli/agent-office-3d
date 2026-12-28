@@ -204,6 +204,9 @@ describe('keyboard shortcuts', () => {
     expect(k('f')).toBe('firstPerson');
     expect(k('F', { shiftKey: true })).toBe('fullscreen');
     expect(k('[')).toBe('sidebar');
+    expect(k('b')).toBe('building');
+    expect(k('PageUp')).toBe('floorUp');
+    expect(k('PageDown')).toBe('floorDown');
     expect(k('Escape')).toBe('escape');
     expect(k('x')).toBeNull();
   });

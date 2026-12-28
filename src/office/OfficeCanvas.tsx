@@ -80,19 +80,30 @@ class SceneErrorBoundary extends Component<BoundaryProps, { error: Error | null 
 export default function OfficeCanvas({ variant, className }: OfficeCanvasProps) {
   const quality = useOfficeStore((s) => s.settings.quality);
   const theme = useOfficeStore((s) => s.settings.theme);
+  const building = useOfficeStore((s) => s.settings.building) && variant === 'app';
   const locale = useLocale();
   const config = useMemo(() => qualityConfig(quality), [quality]);
   // Before the scene below is built: the canvas is remounted (key) whenever the theme changes.
   const themeKey = useMemo(() => applyTheme(theme), [theme]);
   // One crowd per OfficeCanvas: survives quality changes (canvas remount) and store updates.
   const [crowd] = useState(() => new Crowd<AgentSnapshot>(getNavGrid()));
+  // Building view: one crowd per storey, kept while the building is on screen or not.
+  const [crowds] = useState(() => new Map<string, Crowd<AgentSnapshot>>());
+  const crowdFor = useCallback(
+    (storey: string) => {
+      let c = crowds.get(storey);
+      if (!c) crowds.set(storey, (c = new Crowd<AgentSnapshot>(getNavGrid())));
+      return c;
+    },
+    [crowds],
+  );
   const [webgl] = useState(() => (typeof document === 'undefined' ? false : detectWebGL()));
   const [generation, setGeneration] = useState(0);
   const [contextLost, setContextLost] = useState(false);
   const [inView, setInView] = useState(true);
   const wrap = useRef<HTMLDivElement>(null);
 
-  const ctx = useMemo<SceneCtx>(() => ({ crowd, config, variant }), [crowd, config, variant]);
+  const ctx = useMemo<SceneCtx>(() => ({ crowd, crowdFor, building, config, variant }), [crowd, crowdFor, building, config, variant]);
 
   // Dev-only debugging handle (inspect the crowd simulation from the console).
   useEffect(() => {
@@ -148,7 +159,7 @@ export default function OfficeCanvas({ variant, className }: OfficeCanvasProps) 
       ) : (
         <SceneErrorBoundary onReset={reset}>
           <Canvas
-            key={`${quality}:${themeKey}:${generation}`}
+            key={`${quality}:${themeKey}:${building}:${generation}`}
             orthographic
             dpr={config.dpr}
             shadows={config.shadows ? { enabled: true, type: THREE.PCFShadowMap } : false}

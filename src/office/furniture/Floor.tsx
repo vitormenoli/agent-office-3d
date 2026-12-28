@@ -7,7 +7,7 @@ import { carpetTexture, doorMatTexture, loungeRugTexture, mainFloorTexture, tile
 
 interface FloorProps {
   /** Click on empty floor (not after a drag). */
-  onEmptyClick: () => void;
+  onEmptyClick: (e: ThreeEvent<MouseEvent>) => void;
 }
 
 const ROT: [number, number, number] = [-Math.PI / 2, 0, 0];
@@ -37,7 +37,7 @@ export function Floor({ onEmptyClick }: FloorProps) {
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     // ignore clicks that end a drag (orbit/pan)
     if (e.delta > 6) return;
-    onEmptyClick();
+    onEmptyClick(e);
   };
 
   return (

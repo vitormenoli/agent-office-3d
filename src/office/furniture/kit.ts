@@ -52,6 +52,8 @@ export const unitCyl = (ratio = 1, seg = 16) => {
   const r = Math.round(ratio * 100) / 100;
   return geo(`cyl:${r}:${seg}`, () => new THREE.CylinderGeometry(r, 1, 1, seg));
 };
+/** Four-sided pyramid with a 1 × 1 base (roofs). */
+export const unitPyramid = () => geo('pyramid', () => new THREE.CylinderGeometry(0, Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4));
 export const roundedBox = (w: number, h: number, d: number, radius: number) => {
   const k = `rbox:${w.toFixed(3)}:${h.toFixed(3)}:${d.toFixed(3)}:${radius.toFixed(3)}`;
   return geo(k, () => new RoundedBoxGeometry(w, h, d, 3, Math.min(radius, Math.min(w, h, d) / 2 - 1e-4)));

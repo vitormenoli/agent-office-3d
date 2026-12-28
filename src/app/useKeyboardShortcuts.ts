@@ -1,13 +1,15 @@
 /**
  * Global keyboard shortcuts for the office:
  *   [ sidebar · R reset · +/- zoom · Q/E rotate · arrows pan · F first person (enter/leave)
+ *   B closed building · Page Up/Down floor of the building
  *   Shift+F fullscreen · Esc close/deselect (or leave first person)
- * While in first person only F, Shift+F, [ and Esc are handled here (WASD/V/E belong to the
- * first-person rig).
+ * While in first person only F, Shift+F, [ and Esc are handled here (WASD/V/E and the
+ * teleport keys belong to the first-person rig).
  * Ignored while typing in form fields or when a modifier key is held. Arrow keys are left
  * to focused lists, radio groups and scroll areas outside the office canvas.
  */
 import { useEffect, useRef } from 'react';
+import { storeyIndex, storeys } from '../state/floors.ts';
 import { useOfficeStore, type CameraCommandType } from '../state/store.ts';
 import { isTypingTarget } from './hooks.ts';
 
@@ -51,13 +53,27 @@ export function arrowKeysPanCamera(target: EventTarget | null): boolean {
 /** Map a keyboard event to an action name (exported for tests). */
 export function shortcutFor(
   e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'> & { shiftKey?: boolean },
-): CameraCommandType | 'sidebar' | 'fullscreen' | 'firstPerson' | 'escape' | null {
+): CameraCommandType | 'sidebar' | 'fullscreen' | 'firstPerson' | 'building' | 'floorUp' | 'floorDown' | 'escape' | null {
   if (e.key === 'Escape') return 'escape';
   if (e.ctrlKey || e.metaKey || e.altKey) return null;
   if (e.key === '[') return 'sidebar';
+  if (e.key === 'PageUp') return 'floorUp';
+  if (e.key === 'PageDown') return 'floorDown';
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (k === 'f') return e.shiftKey ? 'fullscreen' : 'firstPerson';
+  if (k === 'b') return 'building';
   return CAMERA_KEYS[k] ?? null;
+}
+
+/** Building view: one floor up or down, from the whole building to its ground floor. False: not in the building. */
+function stepFloor(by: 1 | -1): boolean {
+  const s = useOfficeStore.getState();
+  if (!s.settings.building) return false;
+  const list = storeys(s.connection.floors, Object.values(s.agents));
+  const next = s.wholeBuilding ? 0 : storeyIndex(list, s.floor) + by;
+  if (next < 0) s.setWholeBuilding(true);
+  else if (next < list.length) s.setFloor(list[next]);
+  return true;
 }
 
 export function useKeyboardShortcuts(handlers: ShortcutHandlers): void {
@@ -82,10 +98,16 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers): void {
       const walking = st.viewMode !== 'overview';
       if (walking && action !== 'sidebar' && action !== 'fullscreen' && action !== 'firstPerson') return;
       if (ARROW_ACTIONS.has(action) && !arrowKeysPanCamera(e.target)) return;
+      if (action === 'floorUp' || action === 'floorDown') {
+        // Page Up/Down keep scrolling lists and dialogs
+        if (arrowKeysPanCamera(e.target) && stepFloor(action === 'floorUp' ? 1 : -1)) e.preventDefault();
+        return;
+      }
       e.preventDefault();
       if (action === 'sidebar') ref.current.toggleSidebar();
       else if (action === 'fullscreen') ref.current.toggleFullscreen();
       else if (action === 'firstPerson') st.setView(walking ? 'overview' : 'firstPerson');
+      else if (action === 'building') st.updateSettings({ building: !st.settings.building });
       else st.camera(action);
     };
     window.addEventListener('keydown', onKey);

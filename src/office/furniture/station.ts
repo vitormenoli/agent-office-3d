@@ -15,8 +15,10 @@ function hitsOpening(u: number, openings: readonly Opening[], r = 0.12): boolean
   return openings.some((o) => u + r > o.from && u - r < o.to);
 }
 
-export function buildStation(kit: Kit): void {
+/** `storey`: one floor of the building view, whose roof and base belong to the building. */
+export function buildStation(kit: Kit, storey = false): void {
   ribs(kit);
+  if (storey) return;
   roofLine(kit);
   engines(kit);
 }

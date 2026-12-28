@@ -79,6 +79,9 @@ isometric office, so you can tell at a glance.
   `unknown`. Errors only come from real failure events; silence becomes `unknown`, never `error`.
 - **Many sessions and projects** — filter by project or session, see who needs attention first.
 - **Three looks** — the classic office, a castle or a space station (Settings → *Look*).
+- **Building view** (**B**) — the office closed on all sides, with one floor per project and grounds
+  around it: a square with a parking lot, a walled village around the castle, a landing deck in
+  space. In first person, climb the stairs or teleport between floors.
 - **Camera controls** — orbit, zoom, pan, focus a character, follow it around.
 - **First person** — walk among your agents, look through their eyes at their live monitor, and
   (opt-in) talk to a read-only copy of them.
@@ -180,6 +183,9 @@ settings (quality, animations, labels, language).
 | **V** | — | Near an agent: see as the agent · again: back to you |
 | **Q / E** | Rotate the camera | **E** near an agent: talk to it (chat panel; **Esc** closes it) |
 | **Esc** | Close panels | Close the chat · leave first person |
+| **B** | Closed building on / off | — |
+| **Page Up / Page Down** | Building: one floor up / down | Building: teleport one floor up / down |
+| **1 – 9 / 0** | — | Building: teleport to that floor / outside |
 | **Shift + F** | Full screen | Full screen |
 | **[** | Toggle the sidebar | Toggle the sidebar |
 
@@ -299,7 +305,8 @@ A session lands on the floor whose folder holds its working directory (the most 
 wins); sessions in no listed folder go to **Other**. Each floor is a full office with its own
 desks, and subagents sit on their parent's floor. A bar over the office switches floors and shows
 how many agents each one has, with a badge when someone there is waiting for you; picking an agent
-in the sidebar takes you to its floor.
+in the sidebar takes you to its floor. In the building view (**B**) these floors are stacked in one
+building; without `companies`, each project gets its own floor there.
 
 Folders must be absolute (`~/` is your home folder). They are matched by the service against the
 working directory the hook already sends; only the company **names** reach the browser. Entries the

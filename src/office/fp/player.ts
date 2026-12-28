@@ -8,7 +8,6 @@
  * separately) instead of stopping dead.
  */
 import { DOOR, type Vec2 } from '../layout.ts';
-import type { NavGrid } from '../nav/grid.ts';
 
 /** Eye height of the player camera (meters). Characters' head centers are ≈1.55 m. */
 export const EYE_HEIGHT = 1.58;
@@ -22,8 +21,17 @@ export const PITCH_LIMIT = 1.35;
 export const PLAYER_KEY = '__player__';
 export const PLAYER_COLOR = '#FF8A3D';
 
+/** Where the player can stand: the nav grid of one office, or a whole building. */
+export interface Walkable {
+  isWalkable(x: number, z: number): boolean;
+  /** Called after every small step, e.g. to follow the height of the stairs. */
+  moved?(x: number, z: number): void;
+}
+
 export interface PlayerState {
   x: number;
+  /** Height of the feet from the ground floor (building view; 0 in the open office). */
+  y: number;
   z: number;
   /** Facing (yaw 0 = +z). */
   yaw: number;
@@ -42,7 +50,7 @@ export interface MoveInput {
 
 export function createPlayer(): PlayerState {
   // Just inside the door, facing into the office (+x).
-  return { x: DOOR.spawn.x + 0.9, z: DOOR.spawn.z, yaw: Math.PI / 2, pitch: -0.08, speed: 0, walkPhase: 0 };
+  return { x: DOOR.spawn.x + 0.9, y: 0, z: DOOR.spawn.z, yaw: Math.PI / 2, pitch: -0.08, speed: 0, walkPhase: 0 };
 }
 
 export function forwardOf(yaw: number): Vec2 {
@@ -68,7 +76,7 @@ function blockedByBody(x: number, z: number, bodies: readonly Vec2[]): boolean {
   return false;
 }
 
-function free(grid: NavGrid, x: number, z: number, bodies: readonly Vec2[]): boolean {
+function free(grid: Walkable, x: number, z: number, bodies: readonly Vec2[]): boolean {
   return grid.isWalkable(x, z) && !blockedByBody(x, z, bodies);
 }
 
@@ -76,7 +84,7 @@ function free(grid: NavGrid, x: number, z: number, bodies: readonly Vec2[]): boo
  * Advance the player by `dt` seconds. Never moves into a blocked cell or into another body;
  * slides along the free axis when the diagonal move is blocked. Returns the distance moved.
  */
-export function stepPlayer(p: PlayerState, input: MoveInput, dt: number, grid: NavGrid, bodies: readonly Vec2[] = []): number {
+export function stepPlayer(p: PlayerState, input: MoveInput, dt: number, grid: Walkable, bodies: readonly Vec2[] = []): number {
   const f = forwardOf(p.yaw);
   const r = rightOf(p.yaw);
   let mx = f.x * input.forward + r.x * input.strafe;
@@ -108,6 +116,7 @@ export function stepPlayer(p: PlayerState, input: MoveInput, dt: number, grid: N
     } else if (free(grid, p.x, p.z + sz, others)) {
       p.z += sz;
     } else break;
+    grid.moved?.(p.x, p.z);
   }
   const moved = Math.hypot(p.x - startX, p.z - startZ);
   p.speed = moved / dt;

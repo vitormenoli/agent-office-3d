@@ -34,7 +34,12 @@ export function qualityConfig(q: Quality): QualityConfig {
 export type Variant = 'app' | 'preview';
 
 export interface SceneCtx {
+  /** People of this office; in the building view, of the storey being drawn or shown. */
   crowd: Crowd<AgentSnapshot>;
+  /** Crowd of a storey of the building view (created on first use). */
+  crowdFor: (storey: string) => Crowd<AgentSnapshot>;
+  /** Closed building instead of the open diorama. */
+  building: boolean;
   config: QualityConfig;
   variant: Variant;
 }

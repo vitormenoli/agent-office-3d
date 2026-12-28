@@ -13,6 +13,9 @@ const SHORTCUTS: [string, string][] = [
   ['Q / E', 'app.shortcuts.rotate'],
   ['← ↑ → ↓', 'app.shortcuts.pan'],
   ['F', 'app.shortcuts.firstPerson'],
+  ['B', 'app.shortcuts.building'],
+  ['PgUp / PgDn', 'app.shortcuts.floors'],
+  ['0 – 9', 'app.shortcuts.teleport'],
   ['V / E', 'app.shortcuts.agent'],
   ['Shift F', 'app.shortcuts.fullscreen'],
   ['Esc', 'app.shortcuts.escape'],
@@ -64,6 +67,13 @@ export function SettingsPopover({ onClose }: { onClose: () => void }) {
             onChange={(theme) => update({ theme })}
             options={THEMES.map((id) => ({ value: id, label: t(`app.settings.theme.${id}`) }))}
           />
+        </div>
+
+        <div className={row}>
+          <label htmlFor="set-building" className={label}>
+            {t('app.settings.building')}
+          </label>
+          <Switch id="set-building" label={t('app.settings.building')} checked={settings.building} onChange={(building) => update({ building })} />
         </div>
 
         <div className={row}>
@@ -159,6 +169,7 @@ export function SettingsPopover({ onClose }: { onClose: () => void }) {
             onClick={() =>
               update({
                 theme: DEFAULT_SETTINGS.theme,
+                building: DEFAULT_SETTINGS.building,
                 quality: DEFAULT_SETTINGS.quality,
                 animations: DEFAULT_SETTINGS.animations,
                 animationSpeed: DEFAULT_SETTINGS.animationSpeed,

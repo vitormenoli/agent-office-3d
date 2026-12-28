@@ -13,7 +13,7 @@ import { useOfficeStore, type DataMode } from '../state/store.ts';
 import { CameraControls } from './CameraControls.tsx';
 import { ChatPanel } from './ChatPanel.tsx';
 import { DetailPanel } from './DetailPanel.tsx';
-import { EnterOfficeButton, FirstPersonHud } from './FirstPersonHud.tsx';
+import { BuildingButton, EnterOfficeButton, FirstPersonHud } from './FirstPersonHud.tsx';
 import { FloorBar } from './FloorBar.tsx';
 import { useFullscreen, useMediaQuery, useStaleLive } from './hooks.ts';
 import { IconArrowUpRight } from './icons.tsx';
@@ -149,7 +149,12 @@ export default function OfficeApp({ mode }: { mode: DataMode }) {
             />
           )}
 
-          {overview && <EnterOfficeButton className="absolute bottom-3 left-3 z-10 max-sm:hidden" />}
+          {overview && (
+            <div className="absolute bottom-3 left-3 z-10 flex items-center gap-2 max-sm:hidden">
+              <EnterOfficeButton />
+              <BuildingButton />
+            </div>
+          )}
           <FirstPersonHud />
         </main>
 

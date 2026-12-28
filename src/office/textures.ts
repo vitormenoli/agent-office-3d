@@ -613,6 +613,41 @@ export function skyTexture(): THREE.CanvasTexture {
   return canvasTexture('sky', 512, 384, SKIES[activeTheme()]);
 }
 
+/** Sky around the building in first person: gradient with the horizon at mid-height, and clouds. */
+export function skyDomeTexture(): THREE.CanvasTexture {
+  return canvasTexture('skyDome', 1024, 512, (ctx, w, h) => {
+    const castle = activeTheme() === 'castle';
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    const stops: [number, string][] = castle
+      ? [[0, '#33406f'], [0.3, '#7d79a4'], [0.44, '#e6a27c'], [0.5, '#f7c98b'], [0.52, '#7f8f6a'], [1, '#4d5c3f']]
+      : [[0, '#5f9fd6'], [0.32, '#a3cdea'], [0.48, '#e4f0f3'], [0.52, '#a9bba6'], [1, '#71866a']];
+    for (const [at, color] of stops) g.addColorStop(at, color);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    const rng = mulberry32(castle ? 21 : 9);
+    ctx.fillStyle = castle ? 'rgba(255,214,186,0.16)' : 'rgba(255,255,255,0.3)';
+    for (let i = 0; i < 26; i++) {
+      const x = rng() * w;
+      const y = h * (0.16 + rng() * 0.27);
+      const r = 14 + rng() * 26;
+      // drawn twice so the seam at the back of the dome does not cut a cloud
+      for (const ox of [0, x > w / 2 ? -w : w])
+        for (let k = 0; k < 5; k++) {
+          ctx.beginPath();
+          ctx.ellipse(x + ox + (k - 2) * r * 0.7, y + (k % 2) * r * 0.16, r, r * 0.34, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+    }
+    // hills on the horizon
+    ctx.fillStyle = castle ? '#5b5f66' : '#8ba594';
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.52);
+    for (let x = 0; x <= w; x += 8) ctx.lineTo(x, h * (0.485 - 0.018 * Math.sin((x / w) * Math.PI * 10) - 0.012 * Math.sin((x / w) * Math.PI * 26)));
+    ctx.lineTo(w, h * 0.52);
+    ctx.fill();
+  });
+}
+
 /* --------------------------------- Badges --------------------------------- */
 
 export type BadgeKind = 'waiting' | 'error' | 'unknown' | 'done' | 'toolError';

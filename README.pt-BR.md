@@ -86,6 +86,9 @@ subagente em um personagem num escritório isométrico, para você entender tudo
   desconhecido. Erros só vêm de eventos reais de falha; silêncio vira "desconhecido", nunca "erro".
 - **Várias sessões e projetos** — filtre por projeto ou sessão e veja quem precisa de atenção.
 - **Três visuais** — o escritório clássico, um castelo ou uma estação espacial (Ajustes → *Visual*).
+- **Modo prédio** (**B**) — o escritório fechado dos quatro lados, com um andar por projeto e área
+  externa: praça com estacionamento, vila murada em volta do castelo, plataforma de pouso no espaço.
+  Em primeira pessoa, suba a escada ou se teletransporte entre os andares.
 - **Controles de câmera** — girar, aproximar, mover, focar um personagem e segui-lo.
 - **Primeira pessoa** — ande entre os seus agentes, veja pelos olhos deles o monitor ao vivo e
   (opcional) converse com uma cópia somente leitura deles.
@@ -192,6 +195,9 @@ rótulos, idioma).
 | **V** | — | Perto de um agente: ver como o agente · de novo: voltar para você |
 | **Q / E** | Girar a câmera | **E** perto de um agente: conversar (painel de conversa; **Esc** fecha) |
 | **Esc** | Fechar painéis | Fechar a conversa · sair da primeira pessoa |
+| **B** | Ligar / desligar o prédio fechado | — |
+| **Page Up / Page Down** | Prédio: subir / descer um andar | Prédio: teletransporte um andar acima / abaixo |
+| **1 – 9 / 0** | — | Prédio: teletransporte pra esse andar / pra fora |
 | **Shift + F** | Tela cheia | Tela cheia |
 | **[** | Mostrar/ocultar a barra lateral | Mostrar/ocultar a barra lateral |
 
@@ -313,7 +319,8 @@ A sessão cai no andar cuja pasta contém o diretório de trabalho dela (a pasta
 vence); sessões fora de todas as pastas vão para **Outros**. Cada andar é um escritório inteiro,
 com mesas próprias, e os subagentes sentam no andar do agente principal. Uma barra sobre o
 escritório troca de andar e mostra quantos agentes cada um tem, com um selo quando alguém ali está
-aguardando você; escolher um agente na barra lateral leva você ao andar dele.
+aguardando você; escolher um agente na barra lateral leva você ao andar dele. No modo prédio (**B**),
+esses andares ficam empilhados num prédio só; sem `companies`, cada projeto ganha o próprio andar lá.
 
 As pastas precisam ser absolutas (`~/` é a sua pasta pessoal). O serviço compara com o diretório
 de trabalho que o hook já envia; só os **nomes** das empresas chegam ao navegador. Entradas que o

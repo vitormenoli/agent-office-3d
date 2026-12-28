@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Building view** (Settings → *Closed building*, or **B**; off by default): the office becomes a
+  closed building with one floor per company of `config.json`, or per project when there are none,
+  and at least three floors. The overview shows the whole building or one open floor (floor bar,
+  Page Up / Page Down, or a click on a window). In first person you walk between four walls, take
+  the stairs, leave through the front door and teleport between floors (1–9, 0 for outside).
+  Each look has its own grounds: a square with a parking lot, a walled village around the castle,
+  a landing deck around the space station.
+
 ## [0.3.0] — 2026-12-28
 
 ### Added

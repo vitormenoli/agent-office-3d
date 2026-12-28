@@ -204,6 +204,19 @@ describe('FloorBar', () => {
     expect(container.querySelector('nav')).toBeNull();
   });
 
+  it('lists every storey of the building view, even with no companies', () => {
+    const s = useOfficeStore.getState();
+    s.setConnection({ floors: [] });
+    s.updateSettings({ building: true });
+    s.upsertAgent(agent({ key: 'c:s1', sessionId: 's1', projectName: 'web' }));
+    render(<FloorBar />);
+    expect(button('Whole building').getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelectorAll('nav button').length).toBe(4);
+    act(() => button('web').click());
+    expect(useOfficeStore.getState()).toMatchObject({ floor: 'web', wholeBuilding: false });
+    act(() => s.updateSettings({ building: false }));
+  });
+
   it('lists the floors plus Other with counts, marks the current one and switches on click', () => {
     const s = useOfficeStore.getState();
     s.setConnection({ floors: ['Acme', 'Beta'] });

@@ -6,8 +6,9 @@ import { skyTexture } from '../textures.ts';
 /**
  * Window glass + bright daylight panels behind each window, and the meeting room glass panes.
  * None of these cast shadows, so the sun shines through the window openings.
+ * `panorama={false}` leaves out the daylight panels: the building view has a real outside.
  */
-export function Windows({ glow }: { glow: number }) {
+export function Windows({ glow, panorama = true }: { glow: number; panorama?: boolean }) {
   const mats = useMemo(() => {
     const sky = new THREE.MeshBasicMaterial({ map: skyTexture(), toneMapped: false });
     sky.color.setScalar(glow > 1 ? 1.35 : 1);
@@ -61,9 +62,11 @@ export function Windows({ glow }: { glow: number }) {
             <mesh position={glassPos} rotation={[0, rotY, 0]} material={mats.glass} renderOrder={2}>
               <planeGeometry args={[w, h]} />
             </mesh>
-            <mesh position={skyPos} rotation={[0, rotY, 0]} material={mats.sky}>
-              <planeGeometry args={[w + 1.2, h + 1.4]} />
-            </mesh>
+            {panorama && (
+              <mesh position={skyPos} rotation={[0, rotY, 0]} material={mats.sky}>
+                <planeGeometry args={[w + 1.2, h + 1.4]} />
+              </mesh>
+            )}
           </group>
         );
       })}

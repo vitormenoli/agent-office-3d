@@ -7,12 +7,13 @@
  *   runs, then leaves the camera free; never touches followKey)
  * - preview variant: gentle auto-rotation, no wheel zoom / pan (doesn't hijack page scroll)
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { useOfficeStore, type CameraCommandType } from '../../state/store.ts';
+import { GROUNDS, STOREY } from '../building/plan.ts';
 import { useReducedMotion, useScene } from '../runtime.ts';
 import { clamp, damp } from '../util/random.ts';
 
@@ -23,9 +24,15 @@ const PREVIEW_TARGET = new THREE.Vector3(0.4, 0.5, -0.4);
 const DEFAULT_POLAR = THREE.MathUtils.degToRad(90 - 31);
 const DEFAULT_AZIMUTH = Math.PI / 4;
 const RADIUS = 48;
+/** Building view: far enough for the whole grounds to stay in front of the camera. */
+const BUILDING_RADIUS = 110;
 const PAN_BOUNDS = { minX: -11.5, maxX: 11.5, minZ: -8, maxZ: 8 };
 const MIN_POLAR = THREE.MathUtils.degToRad(18);
 const MAX_POLAR = THREE.MathUtils.degToRad(72);
+/** Whole building: seen from a bit lower, and the camera can go down almost to the ground. */
+const WHOLE_POLAR = THREE.MathUtils.degToRad(90 - 25);
+const WHOLE_MAX_POLAR = THREE.MathUtils.degToRad(84);
+const WHOLE_PAN = { minX: GROUNDS.minX, maxX: GROUNDS.maxX, minZ: GROUNDS.minZ, maxZ: GROUNDS.maxZ };
 
 /**
  * Default zoom (pixels per meter) for the viewport.
@@ -56,10 +63,23 @@ interface Tween {
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-export function CameraRig() {
+/** Zoom of the whole building relative to one floor: taller buildings need more room. */
+const wholeZoom = (levels: number) => clamp(0.62 - levels * 0.028, 0.42, 0.56);
+
+/** `levels`: storeys of the building view (undefined: the open office). */
+export function CameraRig({ levels }: { levels?: number }) {
   const { crowd, variant } = useScene();
   const preview = variant === 'preview';
-  const home = preview ? PREVIEW_TARGET : DEFAULT_TARGET;
+  const whole = useOfficeStore((s) => s.wholeBuilding) && levels !== undefined;
+  const wholeHome = useMemo(() => new THREE.Vector3(2, ((levels ?? 1) * STOREY) / 2 - 1, 4), [levels]);
+  const home = whole ? wholeHome : preview ? PREVIEW_TARGET : DEFAULT_TARGET;
+  const homePolar = whole ? WHOLE_POLAR : DEFAULT_POLAR;
+  const homeZoom = whole ? wholeZoom(levels) : 1;
+  const radius = levels === undefined ? RADIUS : BUILDING_RADIUS;
+  const maxPolar = levels === undefined ? MAX_POLAR : WHOLE_MAX_POLAR;
+  const pan = whole ? WHOLE_PAN : PAN_BOUNDS;
+  const maxY = whole ? levels * STOREY : 2;
+  const minZoomK = preview ? 0.9 : whole ? 0.34 : 0.6;
   const controls = useRef<OrbitControlsImpl>(null);
   // The isometric camera. Captured once: first person temporarily makes a perspective camera the
   // default (useThree's `camera`), and this rig must keep driving the orthographic one.
@@ -83,11 +103,11 @@ export function CameraRig() {
   useLayoutEffect(() => {
     const z = fitZoom(size.width, size.height, preview);
     fit.current = z;
-    camera.zoom = z;
+    camera.zoom = z * homeZoom;
     camera.userData.baseZoom = z;
     camera.near = 0.1;
     camera.far = 400;
-    placeCamera(camera, home, DEFAULT_AZIMUTH, DEFAULT_POLAR);
+    placeCamera(camera, home, DEFAULT_AZIMUTH, homePolar, radius, maxPolar);
     camera.updateProjectionMatrix();
     controls.current?.target.copy(home);
     controls.current?.update();
@@ -102,9 +122,10 @@ export function CameraRig() {
     if (Math.abs(next - prev) < 1e-3) return;
     fit.current = next;
     camera.userData.baseZoom = next;
-    camera.zoom = clamp(camera.zoom * (next / prev), next * 0.6, next * 5);
+    camera.zoom = clamp(camera.zoom * (next / prev), next * minZoomK, next * 5);
     camera.updateProjectionMatrix();
     invalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size.width, size.height, preview, camera, invalidate]);
 
   // Bounded pan: clamp the orbit target (and shift the camera with it).
@@ -113,9 +134,9 @@ export function CameraRig() {
     if (!c) return;
     const onChange = () => {
       const t = c.target;
-      const cx = clamp(t.x, PAN_BOUNDS.minX, PAN_BOUNDS.maxX);
-      const cz = clamp(t.z, PAN_BOUNDS.minZ, PAN_BOUNDS.maxZ);
-      const cy = clamp(t.y, 0, 2);
+      const cx = clamp(t.x, pan.minX, pan.maxX);
+      const cz = clamp(t.z, pan.minZ, pan.maxZ);
+      const cy = clamp(t.y, 0, maxY);
       if (cx !== t.x || cy !== t.y || cz !== t.z) {
         camera.position.x += cx - t.x;
         camera.position.y += cy - t.y;
@@ -125,7 +146,7 @@ export function CameraRig() {
     };
     c.addEventListener('change', onChange);
     return () => c.removeEventListener('change', onChange);
-  }, [camera]);
+  }, [camera, pan, maxY]);
 
   const startTween = (to: Partial<Tween['to']>, dur = 0.7, track?: string) => {
     const c = controls.current;
@@ -148,6 +169,16 @@ export function CameraRig() {
     };
   };
 
+  // Building view: step back to the whole building, or into one floor. Declared before the camera
+  // commands so that a focus sent together with the change wins.
+  const wasWhole = useRef(whole);
+  useEffect(() => {
+    if (levels === undefined || wasWhole.current === whole) return;
+    wasWhole.current = whole;
+    startTween({ target: home.clone(), polar: homePolar, zoom: fit.current * homeZoom }, 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [whole, levels]);
+
   // Camera commands from the UI.
   useEffect(() => {
     if (!cameraCommand || cameraCommand.nonce === handledNonce.current) return;
@@ -159,7 +190,7 @@ export function CameraRig() {
     s.setFromVector3(v);
     const az = s.theta;
     const f = fit.current;
-    const zoomMin = f * (preview ? 0.9 : 0.6);
+    const zoomMin = f * minZoomK;
     const zoomMax = f * (preview ? 1.8 : 5);
     const type: CameraCommandType = cameraCommand.type;
     const viewW = size.width / camera.zoom;
@@ -169,7 +200,7 @@ export function CameraRig() {
     switch (type) {
       case 'reset':
         useOfficeStore.getState().follow(null);
-        startTween({ target: home.clone(), az: nearestAngle(az, DEFAULT_AZIMUTH), polar: DEFAULT_POLAR, zoom: f }, 0.9);
+        startTween({ target: home.clone(), az: nearestAngle(az, DEFAULT_AZIMUTH), polar: homePolar, zoom: f * homeZoom }, 0.9);
         break;
       case 'zoomIn':
         startTween({ zoom: clamp(camera.zoom * 1.35, zoomMin, zoomMax) }, 0.35);
@@ -219,7 +250,7 @@ export function CameraRig() {
     if (!c) return;
     const delta = Math.min(deltaRaw, 0.1);
     const f = fit.current;
-    c.minZoom = f * (preview ? 0.9 : 0.6);
+    c.minZoom = f * minZoomK;
     c.maxZoom = f * (preview ? 1.8 : 5);
 
     const tw = tween.current;
@@ -230,10 +261,10 @@ export function CameraRig() {
       if (tracked) tw.to.target.set(tracked.x, 0.6, tracked.z);
       const { desired } = tmp.current;
       desired.lerpVectors(tw.from.target, tw.to.target, k);
-      desired.x = clamp(desired.x, PAN_BOUNDS.minX, PAN_BOUNDS.maxX);
-      desired.z = clamp(desired.z, PAN_BOUNDS.minZ, PAN_BOUNDS.maxZ);
+      desired.x = clamp(desired.x, pan.minX, pan.maxX);
+      desired.z = clamp(desired.z, pan.minZ, pan.maxZ);
       c.target.copy(desired);
-      placeCamera(camera, desired, tw.from.az + (tw.to.az - tw.from.az) * k, tw.from.polar + (tw.to.polar - tw.from.polar) * k);
+      placeCamera(camera, desired, tw.from.az + (tw.to.az - tw.from.az) * k, tw.from.polar + (tw.to.polar - tw.from.polar) * k, radius, maxPolar);
       camera.zoom = tw.from.zoom + (tw.to.zoom - tw.from.zoom) * k;
       camera.updateProjectionMatrix();
       if (tw.t >= tw.dur) tween.current = null;
@@ -271,7 +302,7 @@ export function CameraRig() {
       zoomToCursor={!preview}
       screenSpacePanning={false}
       minPolarAngle={MIN_POLAR}
-      maxPolarAngle={MAX_POLAR}
+      maxPolarAngle={whole ? WHOLE_MAX_POLAR : MAX_POLAR}
       enableZoom={!preview}
       enablePan={!preview}
       enableRotate={!preview || finePointer}
@@ -281,12 +312,12 @@ export function CameraRig() {
   );
 }
 
-function placeCamera(camera: THREE.Camera, target: THREE.Vector3, az: number, polar: number): void {
-  const p = clamp(polar, MIN_POLAR, MAX_POLAR);
+function placeCamera(camera: THREE.Camera, target: THREE.Vector3, az: number, polar: number, radius: number, maxPolar: number): void {
+  const p = clamp(polar, MIN_POLAR, maxPolar);
   camera.position.set(
-    target.x + RADIUS * Math.sin(p) * Math.sin(az),
-    target.y + RADIUS * Math.cos(p),
-    target.z + RADIUS * Math.sin(p) * Math.cos(az),
+    target.x + radius * Math.sin(p) * Math.sin(az),
+    target.y + radius * Math.cos(p),
+    target.z + radius * Math.sin(p) * Math.cos(az),
   );
   camera.lookAt(target);
 }

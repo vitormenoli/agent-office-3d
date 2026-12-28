@@ -1,47 +1,62 @@
+import { useMemo } from 'react';
+import { storeyIndex } from '../state/floors.ts';
 import { useOfficeStore } from '../state/store.ts';
+import { useStoreys } from '../state/useStoreys.ts';
+import { Building } from './building/Building.tsx';
 import { CameraRig } from './camera/CameraRig.tsx';
-import { Characters } from './characters/Characters.tsx';
 import { PostFX } from './effects/PostFX.tsx';
-import { Door, PingPongBall, ServerLeds, Steam } from './furniture/Animated.tsx';
-import { Floor } from './furniture/Floor.tsx';
-import { Screens } from './furniture/Screens.tsx';
 import { SpaceBackdrop } from './furniture/SpaceBackdrop.tsx';
-import { StaticFurniture } from './furniture/StaticFurniture.tsx';
-import { Torches } from './furniture/Torches.tsx';
-import { RoadmapBoard } from './furniture/RoadmapBoard.tsx';
-import { WallDecor } from './furniture/WallDecor.tsx';
-import { Windows } from './furniture/Windows.tsx';
 import { AgentMonitor } from './fp/AgentMonitor.tsx';
 import { FirstPersonRig } from './fp/FirstPersonRig.tsx';
+import { Interior } from './Interior.tsx';
 import { Lights } from './Lights.tsx';
 import { activeTheme, themeBackground } from './materials.ts';
-import { useScene } from './runtime.ts';
+import { SceneContext, useScene, type SceneCtx } from './runtime.ts';
 
-/** The whole office diorama. Must be rendered inside <Canvas> with a SceneContext provider. */
+/** The whole office. Must be rendered inside <Canvas> with a SceneContext provider. */
 export function Scene() {
+  const { building } = useScene();
+  return (
+    <>
+      <color attach="background" args={[themeBackground()]} />
+      {building ? <BuildingScene /> : <Diorama />}
+    </>
+  );
+}
+
+/** One open floor: two walls, no ceiling. */
+function Diorama() {
   const { config, variant } = useScene();
   const deselect = () => useOfficeStore.getState().select(null);
   return (
     <>
-      <color attach="background" args={[themeBackground()]} />
       <Lights config={config} />
       <CameraRig />
-      <StaticFurniture detail={config.detail} glow={config.glow} />
-      <Floor onEmptyClick={deselect} />
-      <Windows glow={config.glow} />
-      <WallDecor glow={config.glow} />
-      {activeTheme() === 'castle' && <Torches glow={config.glow} lights={config.pointLights} />}
+      <Interior onFloorClick={deselect} />
       {activeTheme() === 'space' && <SpaceBackdrop />}
-      <RoadmapBoard />
-      <Screens glow={config.glow} />
-      <ServerLeds glow={config.glow} />
-      <Steam />
-      <Door />
-      <PingPongBall />
-      <Characters />
       {variant === 'app' && <FirstPersonRig />}
       {variant === 'app' && <AgentMonitor />}
       {config.postFx && <PostFX vignette={variant === 'app'} />}
     </>
+  );
+}
+
+/** Every floor stacked in a closed building. The cameras work on the crowd of the floor on screen. */
+function BuildingScene() {
+  const ctx = useScene();
+  const ids = useStoreys();
+  const chosen = useOfficeStore((s) => s.floor);
+  const wide = useOfficeStore((s) => s.wholeBuilding || s.viewMode !== 'overview');
+  const crowd = ctx.crowdFor(ids[storeyIndex(ids, chosen)]);
+  const onScreen = useMemo<SceneCtx>(() => ({ ...ctx, crowd }), [ctx, crowd]);
+  return (
+    <SceneContext.Provider value={onScreen}>
+      <Lights config={ctx.config} wide={wide} />
+      <CameraRig levels={ids.length} />
+      <Building />
+      <FirstPersonRig />
+      <AgentMonitor />
+      {ctx.config.postFx && <PostFX vignette />}
+    </SceneContext.Provider>
   );
 }

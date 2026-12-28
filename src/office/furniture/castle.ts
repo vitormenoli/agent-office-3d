@@ -51,48 +51,65 @@ function onWall(kit: Kit, m: WallMount, y: number, d: number, f: () => void): vo
   kit.pop();
 }
 
-export function buildCastle(kit: Kit): void {
+/** `storey`: one floor of the building view, whose towers and battlements belong to the building. */
+export function buildCastle(kit: Kit, storey = false): void {
   masonry(kit);
-  battlements(kit);
-  for (const t of TOWERS) tower(kit, t.x, t.z, t.r);
+  if (!storey) {
+    battlements(kit);
+    for (const t of TOWERS) tower(kit, t.x, t.z, t.r);
+  }
   for (const b of BANNERS) banner(kit, b);
   for (const t of TORCHES) sconce(kit, t);
+}
+
+export interface StoneRun {
+  /** Direction the wall runs along. */
+  axis: 'x' | 'z';
+  /** Position of the wall face on the other axis. */
+  at: number;
+  /** Side the blocks stick out to. */
+  dir: 1 | -1;
+  from: number;
+  to: number;
+  pieces: ReturnType<typeof wallPieces>;
+  height: number;
 }
 
 /** Running-bond stone blocks on the inner faces, clipped around windows and the door. */
 function masonry(kit: Kit): void {
   const rng = mulberry32(42);
+  stoneBlocks(kit, rng, { axis: 'x', at: BACK_WALL.z, dir: 1, from: LEFT_WALL.x, to: BACK_WALL.to, pieces: wallPieces(LEFT_WALL.x, BACK_WALL.to, BACK_WALL_OPENINGS, H), height: H });
+  stoneBlocks(kit, rng, { axis: 'z', at: LEFT_WALL.x, dir: 1, from: BACK_WALL.z, to: LEFT_WALL.to, pieces: wallPieces(BACK_WALL.z, LEFT_WALL.to, LEFT_WALL_OPENINGS, H), height: H });
+}
+
+/** Cover one face of a wall with stone blocks (decorative: skipped on low quality). */
+export function stoneBlocks(kit: Kit, rng: () => number, run: StoneRun): void {
   const course = 0.3;
   const tones = [PALETTE.stone, PALETTE.stoneDark, PALETTE.stoneLight, PALETTE.wall, PALETTE.wallWarm];
-  const runs: { wall: 'back' | 'left'; from: number; to: number; pieces: ReturnType<typeof wallPieces> }[] = [
-    { wall: 'back', from: LEFT_WALL.x, to: BACK_WALL.to, pieces: wallPieces(LEFT_WALL.x, BACK_WALL.to, BACK_WALL_OPENINGS, H) },
-    { wall: 'left', from: BACK_WALL.z, to: LEFT_WALL.to, pieces: wallPieces(BACK_WALL.z, LEFT_WALL.to, LEFT_WALL_OPENINGS, H) },
-  ];
-  for (const run of runs) {
-    for (let row = 0; row * course < H - 0.01; row++) {
-      const y0 = row * course;
-      const y1 = Math.min(H, y0 + course);
-      let u = run.from - (row % 2 === 0 ? 0 : 0.3);
-      while (u < run.to) {
-        const len = 0.5 + rng() * 0.25;
-        const tone = tones[Math.floor(rng() * tones.length)];
-        const depth = 0.02 + rng() * 0.02;
-        for (const p of run.pieces) {
-          // clip the block to every solid piece it overlaps (handles openings)
-          const a = Math.max(u, p.u0);
-          const b = Math.min(u + len, p.u1);
-          const ya = Math.max(y0, p.y0);
-          const yb = Math.min(y1, p.y1);
-          if (b - a < 0.08 || yb - ya < 0.08) continue;
-          const bw = b - a - 0.035;
-          const bh = yb - ya - 0.035;
-          const cu = (a + b) / 2;
-          const cy = (ya + yb) / 2;
-          if (run.wall === 'back') kit.box('matte', tone, bw, bh, depth, cu, cy, BACK_WALL.z + depth / 2, { cast: false, detail: true });
-          else kit.box('matte', tone, depth, bh, bw, LEFT_WALL.x + depth / 2, cy, cu, { cast: false, detail: true });
-        }
-        u += len;
+  for (let row = 0; row * course < run.height - 0.01; row++) {
+    const y0 = row * course;
+    const y1 = Math.min(run.height, y0 + course);
+    let u = run.from - (row % 2 === 0 ? 0 : 0.3);
+    while (u < run.to) {
+      const len = 0.5 + rng() * 0.25;
+      const tone = tones[Math.floor(rng() * tones.length)];
+      const depth = 0.02 + rng() * 0.02;
+      const face = run.at + (run.dir * depth) / 2;
+      for (const p of run.pieces) {
+        // clip the block to every solid piece it overlaps (handles openings)
+        const a = Math.max(u, p.u0);
+        const b = Math.min(u + len, p.u1);
+        const ya = Math.max(y0, p.y0);
+        const yb = Math.min(y1, p.y1);
+        if (b - a < 0.08 || yb - ya < 0.08) continue;
+        const bw = b - a - 0.035;
+        const bh = yb - ya - 0.035;
+        const cu = (a + b) / 2;
+        const cy = (ya + yb) / 2;
+        if (run.axis === 'x') kit.box('matte', tone, bw, bh, depth, cu, cy, face, { cast: false, detail: true });
+        else kit.box('matte', tone, depth, bh, bw, face, cy, cu, { cast: false, detail: true });
       }
+      u += len;
     }
   }
 }
