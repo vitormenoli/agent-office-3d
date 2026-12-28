@@ -42,6 +42,8 @@ export interface Settings {
   theme: ThemeId;
   /** Closed building with every floor stacked, instead of the open diorama. */
   building: boolean;
+  /** Walking around: the camera follows behind the player instead of looking through its eyes. */
+  thirdPerson: boolean;
 }
 
 /** Where a first-person teleport goes: a storey (0 = ground floor) or the grounds. */
@@ -192,6 +194,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarOpen: true,
   theme: DEFAULT_THEME,
   building: false,
+  thirdPerson: false,
 };
 
 function loadSettings(): Settings {
@@ -224,6 +227,7 @@ export function sanitizeSettings(raw: unknown, base: Settings): Settings {
     sidebarOpen: bool(r.sidebarOpen, base.sidebarOpen),
     theme: isThemeId(r.theme) ? r.theme : base.theme,
     building: bool(r.building, base.building),
+    thirdPerson: bool(r.thirdPerson, base.thirdPerson),
   };
 }
 

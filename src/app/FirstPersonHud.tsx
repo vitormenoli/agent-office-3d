@@ -130,6 +130,8 @@ export function FirstPersonHud() {
   const connectionMode = useOfficeStore((s) => s.connection.mode);
   const chatProviders = useOfficeStore((s) => s.chatProviders);
   const building = useOfficeStore((s) => s.settings.building);
+  const third = useOfficeStore((s) => s.settings.thirdPerson);
+  const update = useOfficeStore((s) => s.updateSettings);
   const canChat = nearby ? canChatWith(nearby, connectionMode, chatProviders) : false;
 
   if (viewMode === 'overview') return null;
@@ -159,7 +161,7 @@ export function FirstPersonHud() {
       {building && <TeleportPanel />}
 
       {/* crosshair */}
-      <div aria-hidden="true" className="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/80 shadow-[0_0_0_2px_rgba(0,0,0,0.35)]" />
+      {!third && <div aria-hidden="true" className="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/80 shadow-[0_0_0_2px_rgba(0,0,0,0.35)]" />}
 
       {nearby && (
         <div className="absolute top-[58%] left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5" role="status">
@@ -193,6 +195,19 @@ export function FirstPersonHud() {
         <span className="flex items-center gap-1.5">
           <Key>Shift</Key> {t('fp.hint.run')}
         </span>
+        <span className="flex items-center gap-1.5">
+          <Key>{t('fp.key.space')}</Key> {t('fp.hint.jump')}
+        </span>
+        <button
+          type="button"
+          className="pointer-events-auto flex items-center gap-1.5 hover:text-ink-100"
+          onClick={(e) => {
+            e.currentTarget.blur();
+            update({ thirdPerson: !third });
+          }}
+        >
+          <Key>C</Key> {t(third ? 'fp.hint.first' : 'fp.hint.third')}
+        </button>
         <span className="flex items-center gap-1.5">
           <Key>{t('fp.key.mouse')}</Key> {t('fp.hint.look')}
         </span>

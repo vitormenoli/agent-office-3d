@@ -14,9 +14,12 @@
  *   available    -> wander between points of interest (sofa, coffee, window, ...)
  *   disconnected -> walk to the exit area near the door, fade to a grey ghost
  *   (removed)    -> walk out through the door and fade away
+ * A character picked up with the mouse (hold / carry / letGo) hangs in the air, falls when it is
+ * let go and walks back to its spot.
  */
 import type { AgentState } from '../../../shared/protocol.ts';
 import { DESKS, DOOR, EXIT_SPOTS, POIS, PING_PONG_POIS, yawDir, type Poi, type PoiActivity, type Vec2 } from '../layout.ts';
+import { stepAir } from '../fp/player.ts';
 import { findPath } from '../nav/astar.ts';
 import type { NavGrid } from '../nav/grid.ts';
 import { angleDelta, approach, clamp, hashString, mulberry32, pickWeighted, randRange } from '../util/random.ts';
@@ -36,7 +39,7 @@ export type Activity =
   | 'play'
   | 'puzzled';
 
-export type Phase = 'entering' | 'rising' | 'walking' | 'settling' | 'idle' | 'exiting' | 'gone';
+export type Phase = 'entering' | 'rising' | 'walking' | 'settling' | 'idle' | 'exiting' | 'gone' | 'held';
 
 export interface Spot {
   /** Identity of the place (same id = same physical spot). */
@@ -60,6 +63,8 @@ export interface CrowdAgent {
 }
 
 export const WALK_SPEED = 1.35;
+/** How high a character held by the mouse hangs (meters). */
+export const HOLD_HEIGHT = 0.7;
 const ACCEL = 3.2;
 const TURN_RATE = 9;
 const SIT_TIME = 0.45;
@@ -91,6 +96,9 @@ export class AgentSim<T extends CrowdAgent = CrowdAgent> {
   /** Walk cycle amplitude 0..1 (smoothed). */
   walk = 0;
   walkPhase = 0;
+  /** Height of the feet above the floor (held or falling). */
+  air = 0;
+  vy = 0;
   activity: Activity = 'idle';
   /** Seconds (sim time) since the current activity started. */
   activityTime = 0;
@@ -118,6 +126,8 @@ export class AgentSim<T extends CrowdAgent = CrowdAgent> {
   homeRes: string | null = null;
   lastPoi: string | null = null;
   stuckTime = 0;
+  /** In the hand of the user (phase 'held' lasts until it lands). */
+  inHand = false;
   /** Set when separation pushed the sim; walking re-validates its line of sight. */
   nudged = false;
   /** Seconds to wait outside the door before walking in (staggered arrivals). */
@@ -335,6 +345,43 @@ export class Crowd<T extends CrowdAgent = CrowdAgent> {
     this.setGoal(s, spot);
   }
 
+  /* ------------------------------ mouse drag ------------------------------- */
+
+  /** Pick a character up. False when it can't be (walking in or out). */
+  hold(key: string): boolean {
+    const s = this.sims.get(key);
+    if (!s || s.leaving || s.phase === 'entering' || s.phase === 'exiting' || s.phase === 'gone') return false;
+    s.phase = 'held';
+    s.inHand = true;
+    s.sit = 0;
+    s.speed = 0;
+    s.vy = 0;
+    s.path = [];
+    return true;
+  }
+
+  /** Move the held character. (x, z) must be walkable. */
+  carry(key: string, x: number, z: number): void {
+    const s = this.sims.get(key);
+    if (!s?.inHand) return;
+    s.x = x;
+    s.z = z;
+  }
+
+  /** Let go: it falls, then goes back to its spot. */
+  letGo(key: string): void {
+    const s = this.sims.get(key);
+    if (s) s.inHand = false;
+  }
+
+  /** Back on the floor after a drag. */
+  private resume(s: AgentSim<T>): void {
+    s.spot = s.pending ?? s.spot ?? this.desiredSpot(s);
+    s.pending = null;
+    this.reserve(s.spot.res, s.key);
+    this.plan(s);
+  }
+
   /* ------------------------------ goal choice ------------------------------ */
 
   private home(s: AgentSim<T>): { seat: Spot; side: Spot; desk: boolean } {
@@ -489,7 +536,7 @@ export class Crowd<T extends CrowdAgent = CrowdAgent> {
       this.placeAt(s, spot);
       return;
     }
-    if (s.phase === 'entering' || s.phase === 'rising') {
+    if (s.phase === 'entering' || s.phase === 'rising' || s.phase === 'held') {
       s.pending = spot;
       return;
     }
@@ -565,6 +612,8 @@ export class Crowd<T extends CrowdAgent = CrowdAgent> {
       s.phase = 'gone';
       return;
     }
+    s.air = s.inHand ? HOLD_HEIGHT : 0;
+    if (s.inHand) return;
     const target = s.pending ?? s.spot;
     if (s.phase !== 'idle' && target) this.placeAt(s, target);
     if (s.state === 'done' && s.activity === 'celebrate') {
@@ -585,7 +634,7 @@ export class Crowd<T extends CrowdAgent = CrowdAgent> {
     s.appear = approach(s.appear, 1, dt * 1.8);
 
     let moving = false;
-    if (s.leaving && s.phase !== 'exiting' && s.phase !== 'gone') {
+    if (s.leaving && s.phase !== 'exiting' && s.phase !== 'gone' && s.phase !== 'held') {
       s.leaveTime += dt;
       const nearDoor = Math.hypot(DOOR.spawn.x - s.x, DOOR.spawn.z - s.z) < 0.8;
       if (nearDoor || s.leaveTime > LEAVE_TIMEOUT) {
@@ -716,6 +765,15 @@ export class Crowd<T extends CrowdAgent = CrowdAgent> {
         if (!moving || s.fade <= 0.001) s.phase = 'gone';
         break;
       }
+      case 'held':
+        if (s.inHand) {
+          s.air += (HOLD_HEIGHT - s.air) * Math.min(1, dt * 14);
+          s.vy = 0;
+        } else {
+          stepAir(s, dt);
+          if (s.air === 0) this.resume(s);
+        }
+        break;
       case 'gone':
         break;
     }
@@ -780,10 +838,10 @@ export class Crowd<T extends CrowdAgent = CrowdAgent> {
     const arr = this.arr;
     for (let i = 0; i < arr.length; i++) {
       const a = arr[i];
-      if (a.leaving || a.phase === 'exiting' || a.phase === 'entering' || a.phase === 'gone') continue;
+      if (a.leaving || a.phase === 'exiting' || a.phase === 'entering' || a.phase === 'gone' || a.phase === 'held') continue;
       for (let j = i + 1; j < arr.length; j++) {
         const b = arr[j];
-        if (b.leaving || b.phase === 'exiting' || b.phase === 'entering' || b.phase === 'gone') continue;
+        if (b.leaving || b.phase === 'exiting' || b.phase === 'entering' || b.phase === 'gone' || b.phase === 'held') continue;
         const dx = b.x - a.x;
         const dz = b.z - a.z;
         const d2 = dx * dx + dz * dz;

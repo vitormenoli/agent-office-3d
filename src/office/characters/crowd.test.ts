@@ -128,4 +128,39 @@ describe('Crowd simulation', () => {
     run(crowd, 0.1, { animate: false, speed: 1 });
     expect(crowd.get('a')).toBeUndefined();
   });
+
+  it('picks up an agent, which falls and goes back to work when let go', () => {
+    const crowd = freshCrowd();
+    crowd.sync([agent('a', 'working', 3)]);
+    run(crowd, 20);
+    const s = crowd.get('a')!;
+    expect(crowd.hold('a')).toBe(true);
+    const free = grid.nearestFree(0, 2)!;
+    crowd.carry('a', free.x, free.z);
+    run(crowd, 1);
+    expect([s.x, s.z]).toEqual([free.x, free.z]);
+    expect(s.air).toBeGreaterThan(0.6);
+    // a new state while it hangs in the air waits for the landing
+    crowd.sync([agent('a', 'waiting', 3)]);
+    expect(s.phase).toBe('held');
+    crowd.letGo('a');
+    run(crowd, 25);
+    expect(s.air).toBe(0);
+    expect(s.phase).toBe('idle');
+    expect(Math.hypot(s.x - DESKS[3].side.x, s.z - DESKS[3].side.z)).toBeLessThan(0.2);
+    expect(crowd.hold('nobody')).toBe(false);
+  });
+
+  it('lets an agent that was removed while held walk out', () => {
+    const crowd = freshCrowd();
+    crowd.sync([agent('a', 'working', 3)]);
+    run(crowd, 20);
+    crowd.hold('a');
+    crowd.sync([]);
+    run(crowd, 1);
+    expect(crowd.size).toBe(1);
+    crowd.letGo('a');
+    run(crowd, 25);
+    expect(crowd.size).toBe(0);
+  });
 });

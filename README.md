@@ -80,10 +80,12 @@ isometric office, so you can tell at a glance.
 - **Many sessions and projects** — filter by project or session, see who needs attention first.
 - **Three looks** — the classic office, a castle or a space station (Settings → *Look*).
 - **Building view** (**B**) — the office closed on all sides, with one floor per project and grounds
-  around it: a square with a parking lot, a walled village around the castle, a landing deck in
-  space. In first person, climb the stairs or teleport between floors.
+  around it: a city block with streets and shops, a walled village and a moat around the castle, a
+  base on an asteroid in space. In first person, climb the stairs or teleport between floors.
 - **Camera controls** — orbit, zoom, pan, focus a character, follow it around.
-- **First person** — walk among your agents, look through their eyes at their live monitor, and
+- **Pick up and drop** — drag yourself or an agent with the mouse; the agent lands and walks back
+  to what it was doing.
+- **First person** — walk and jump among your agents (**C** switches to third person), look through their eyes at their live monitor, and
   (opt-in) talk to a read-only copy of them.
 - **Demo mode** — a fully client-side simulator, always labeled
   **“DEMO MODE — SIMULATED DATA”**. The hosted site runs demo mode only.
@@ -177,13 +179,15 @@ settings (quality, animations, labels, language).
 | --- | --- | --- |
 | **F** | Enter the office (first person) | Back to the overview |
 | **W A S D** | — | Walk |
-| **Mouse** | Drag to orbit, scroll to zoom | Look around (click the office to capture the mouse) |
+| **Mouse** | Drag to orbit, scroll to zoom · drag a character to move it | Look around (click the office to capture the mouse) · third person: scroll sets the distance |
 | **Arrow keys** | Pan the camera | Turn and look up/down |
 | **Shift** | — | Run |
+| **Space** | — | Jump |
+| **C** | — | First person / third person |
 | **V** | — | Near an agent: see as the agent · again: back to you |
 | **Q / E** | Rotate the camera | **E** near an agent: talk to it (chat panel; **Esc** closes it) |
 | **Esc** | Close panels | Close the chat · leave first person |
-| **B** | Closed building on / off | — |
+| **B** | Closed building on / off | Closed building on / off, you keep walking |
 | **Page Up / Page Down** | Building: one floor up / down | Building: teleport one floor up / down |
 | **1 – 9 / 0** | — | Building: teleport to that floor / outside |
 | **Shift + F** | Full screen | Full screen |

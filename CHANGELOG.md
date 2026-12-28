@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Third person** (**C** in first person): a camera behind your character that stays out of walls
+  and furniture; the mouse wheel sets the distance. The choice is remembered.
+- **Jump** (**Space**), high enough to get on hedges, benches and crates outside.
+- **Drag characters** in the overview: pick up yourself or an agent with the mouse and drop it
+  somewhere else. An agent lands and walks back to what it was doing; its state never changes.
+- **B** also works while you walk, without leaving first person.
+
+### Changed
+
+- **Each look has its own grounds in the building view**, with a different shape and layout: a city
+  block with streets, shops and a basketball court (office); a round island with a moat, a
+  drawbridge, a market, a chapel, a windmill and fields inside a palisade (castle); an asteroid with
+  craters, a rocket, domes and a solar field (space station).
+- Your character (**YOU**) is always visible in the overview.
+
+### Fixed
+
+- Switching the building, the look, the quality or the view no longer leaves your character inside
+  a wall, in the air or on a floor that does not exist: it stays where it was, or goes to the
+  closest free spot.
+
 ## [0.4.0] — 2026-12-28
 
 ### Added

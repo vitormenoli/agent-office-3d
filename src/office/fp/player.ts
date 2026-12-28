@@ -17,6 +17,9 @@ export const RUN_SPEED = 4.6;
 export const BODY_GAP = 0.55;
 /** How close (meters) the player must be to talk to / look through an agent. */
 export const INTERACT_RANGE = 2.5;
+/** Take-off speed and gravity of a jump: about 1.15 m high, enough for a crate. */
+export const JUMP_SPEED = 5;
+export const GRAVITY = 11;
 export const PITCH_LIMIT = 1.35;
 export const PLAYER_KEY = '__player__';
 export const PLAYER_COLOR = '#FF8A3D';
@@ -40,6 +43,12 @@ export interface PlayerState {
   /** Current horizontal speed (m/s), used for the walk cycle. */
   speed: number;
   walkPhase: number;
+  /** Direction of the last step (same convention as `yaw`): the body turns to it in third person. */
+  heading: number;
+  /** Height of the feet above the ground under them (jumping, falling or held by the mouse). */
+  air: number;
+  /** Vertical speed (m/s). */
+  vy: number;
 }
 
 export interface MoveInput {
@@ -50,7 +59,7 @@ export interface MoveInput {
 
 export function createPlayer(): PlayerState {
   // Just inside the door, facing into the office (+x).
-  return { x: DOOR.spawn.x + 0.9, y: 0, z: DOOR.spawn.z, yaw: Math.PI / 2, pitch: -0.08, speed: 0, walkPhase: 0 };
+  return { x: DOOR.spawn.x + 0.9, y: 0, z: DOOR.spawn.z, yaw: Math.PI / 2, pitch: -0.08, speed: 0, walkPhase: 0, heading: Math.PI / 2, air: 0, vy: 0 };
 }
 
 export function forwardOf(yaw: number): Vec2 {
@@ -65,6 +74,35 @@ export function rightOf(yaw: number): Vec2 {
 export function applyLook(p: PlayerState, dx: number, dy: number, sensitivity = 0.0022): void {
   p.yaw -= dx * sensitivity;
   p.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, p.pitch - dy * sensitivity));
+}
+
+/** Jump, only from the ground. */
+export function jump(p: PlayerState): void {
+  if (p.air === 0) p.vy = JUMP_SPEED;
+}
+
+/** Anything that can be in the air: the player and the agents. */
+export interface Airborne {
+  air: number;
+  vy: number;
+}
+
+/** Vertical motion. Returns true on the step that lands. */
+export function stepAir(p: Airborne, dt: number): boolean {
+  if (p.air === 0 && p.vy <= 0) return false;
+  p.air += p.vy * dt - (GRAVITY * dt * dt) / 2;
+  p.vy -= GRAVITY * dt;
+  if (p.air > 0) return false;
+  p.air = 0;
+  p.vy = 0;
+  return true;
+}
+
+/** The ground under the feet is now at height `y`: steps are followed, a ledge starts a fall. */
+export function followGround(p: PlayerState, y: number): void {
+  const drop = p.y - y;
+  p.air = p.air === 0 && p.vy <= 0 && drop < 0.3 ? 0 : Math.max(0, p.air + drop);
+  p.y = y;
 }
 
 function blockedByBody(x: number, z: number, bodies: readonly Vec2[]): boolean {
@@ -121,6 +159,7 @@ export function stepPlayer(p: PlayerState, input: MoveInput, dt: number, grid: W
   const moved = Math.hypot(p.x - startX, p.z - startZ);
   p.speed = moved / dt;
   p.walkPhase += moved * 4.2;
+  if (moved > 0) p.heading = Math.atan2(p.x - startX, p.z - startZ);
   return moved;
 }
 

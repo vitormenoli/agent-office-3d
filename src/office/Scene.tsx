@@ -7,6 +7,7 @@ import { CameraRig } from './camera/CameraRig.tsx';
 import { PostFX } from './effects/PostFX.tsx';
 import { SpaceBackdrop } from './furniture/SpaceBackdrop.tsx';
 import { AgentMonitor } from './fp/AgentMonitor.tsx';
+import { DragLayer } from './fp/DragLayer.tsx';
 import { FirstPersonRig } from './fp/FirstPersonRig.tsx';
 import { Interior } from './Interior.tsx';
 import { Lights } from './Lights.tsx';
@@ -36,6 +37,7 @@ function Diorama() {
       {activeTheme() === 'space' && <SpaceBackdrop />}
       {variant === 'app' && <FirstPersonRig />}
       {variant === 'app' && <AgentMonitor />}
+      {variant === 'app' && <DragLayer />}
       {config.postFx && <PostFX vignette={variant === 'app'} />}
     </>
   );
@@ -56,6 +58,7 @@ function BuildingScene() {
       <Building />
       <FirstPersonRig />
       <AgentMonitor />
+      <DragLayer />
       {ctx.config.postFx && <PostFX vignette />}
     </SceneContext.Provider>
   );

@@ -87,10 +87,13 @@ subagente em um personagem num escritório isométrico, para você entender tudo
 - **Várias sessões e projetos** — filtre por projeto ou sessão e veja quem precisa de atenção.
 - **Três visuais** — o escritório clássico, um castelo ou uma estação espacial (Ajustes → *Visual*).
 - **Modo prédio** (**B**) — o escritório fechado dos quatro lados, com um andar por projeto e área
-  externa: praça com estacionamento, vila murada em volta do castelo, plataforma de pouso no espaço.
+  externa: quarteirão com ruas e lojas, vila murada com fosso em volta do castelo, base num asteroide
+  no espaço.
   Em primeira pessoa, suba a escada ou se teletransporte entre os andares.
 - **Controles de câmera** — girar, aproximar, mover, focar um personagem e segui-lo.
-- **Primeira pessoa** — ande entre os seus agentes, veja pelos olhos deles o monitor ao vivo e
+- **Pegar e soltar** — arraste você ou um agente com o mouse; o agente cai no lugar e volta andando pro
+  que estava fazendo.
+- **Primeira pessoa** — ande e pule entre os seus agentes (**C** troca pra terceira pessoa), veja pelos olhos deles o monitor ao vivo e
   (opcional) converse com uma cópia somente leitura deles.
 - **Modo demonstração** — um simulador que roda só no navegador, sempre identificado como
   **"MODO DEMONSTRAÇÃO — DADOS SIMULADOS"**. O site hospedado roda apenas o modo demonstração.
@@ -189,13 +192,15 @@ rótulos, idioma).
 | --- | --- | --- |
 | **F** | Entrar no escritório (primeira pessoa) | Voltar para a visão geral |
 | **W A S D** | — | Andar |
-| **Mouse** | Arrastar para girar, roda para aproximar | Olhar em volta (clique no escritório para capturar o mouse) |
+| **Mouse** | Arrastar para girar, roda para aproximar · arrastar um personagem para mover | Olhar em volta (clique no escritório para capturar o mouse) · terceira pessoa: a roda ajusta a distância |
 | **Setas** | Mover a câmera | Virar e olhar para cima/baixo |
 | **Shift** | — | Correr |
+| **Espaço** | — | Pular |
+| **C** | — | Primeira pessoa / terceira pessoa |
 | **V** | — | Perto de um agente: ver como o agente · de novo: voltar para você |
 | **Q / E** | Girar a câmera | **E** perto de um agente: conversar (painel de conversa; **Esc** fecha) |
 | **Esc** | Fechar painéis | Fechar a conversa · sair da primeira pessoa |
-| **B** | Ligar / desligar o prédio fechado | — |
+| **B** | Ligar / desligar o prédio fechado | Ligar / desligar o prédio fechado, sem parar de andar |
 | **Page Up / Page Down** | Prédio: subir / descer um andar | Prédio: teletransporte um andar acima / abaixo |
 | **1 – 9 / 0** | — | Prédio: teletransporte pra esse andar / pra fora |
 | **Shift + F** | Tela cheia | Tela cheia |

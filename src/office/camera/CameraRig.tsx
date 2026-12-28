@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { useOfficeStore, type CameraCommandType } from '../../state/store.ts';
 import { GROUNDS, STOREY } from '../building/plan.ts';
+import { activeTheme } from '../materials.ts';
 import { useReducedMotion, useScene } from '../runtime.ts';
 import { clamp, damp } from '../util/random.ts';
 
@@ -32,7 +33,6 @@ const MAX_POLAR = THREE.MathUtils.degToRad(72);
 /** Whole building: seen from a bit lower, and the camera can go down almost to the ground. */
 const WHOLE_POLAR = THREE.MathUtils.degToRad(90 - 25);
 const WHOLE_MAX_POLAR = THREE.MathUtils.degToRad(84);
-const WHOLE_PAN = { minX: GROUNDS.minX, maxX: GROUNDS.maxX, minZ: GROUNDS.minZ, maxZ: GROUNDS.maxZ };
 
 /**
  * Default zoom (pixels per meter) for the viewport.
@@ -77,7 +77,7 @@ export function CameraRig({ levels }: { levels?: number }) {
   const homeZoom = whole ? wholeZoom(levels) : 1;
   const radius = levels === undefined ? RADIUS : BUILDING_RADIUS;
   const maxPolar = levels === undefined ? MAX_POLAR : WHOLE_MAX_POLAR;
-  const pan = whole ? WHOLE_PAN : PAN_BOUNDS;
+  const pan = whole ? GROUNDS[activeTheme()] : PAN_BOUNDS;
   const maxY = whole ? levels * STOREY : 2;
   const minZoomK = preview ? 0.9 : whole ? 0.34 : 0.6;
   const controls = useRef<OrbitControlsImpl>(null);

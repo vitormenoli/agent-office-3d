@@ -14,6 +14,7 @@ import { storeyIndex } from '../../state/floors.ts';
 import { useOfficeStore } from '../../state/store.ts';
 import { useStoreys } from '../../state/useStoreys.ts';
 import { LabelLayout, LabelLayoutContext } from '../characters/labelLayout.ts';
+import { followStoreys } from '../fp/place.ts';
 import { fp, TRANSITION_S } from '../fp/runtime.ts';
 import { PlayerAvatar } from '../fp/PlayerAvatar.tsx';
 import { SpaceBackdrop } from '../furniture/SpaceBackdrop.tsx';
@@ -175,17 +176,17 @@ export function Building() {
   const sky = useRef<THREE.Mesh>(null);
   const avatar = useRef<THREE.Group>(null);
 
+  // `building.on` and the player's place belong to the first-person rig, mounted after this.
   useEffect(() => {
+    const before = building.ids;
     building.ids = ids;
+    if (building.on && fp.world === 'building') followStoreys(before);
   }, [ids]);
   useEffect(() => {
-    building.on = true;
-    building.group = root.current;
+    const group = root.current;
+    building.group = group;
     return () => {
-      building.on = false;
-      building.group = null;
-      building.outside = false;
-      building.base = 0;
+      if (building.group === group) building.group = null;
     };
   }, []);
 

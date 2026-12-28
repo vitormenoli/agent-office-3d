@@ -1,9 +1,11 @@
 /**
- * First-person camera + controls ("Entrar no escritório").
+ * First- and third-person camera + controls ("Entrar no escritório").
  *
  *  - Owns a perspective camera that becomes R3F's default camera while first person is on;
  *    the isometric orthographic camera (CameraRig) is restored when leaving.
- *  - WASD / arrows move and turn, Shift runs, mouse looks (Pointer Lock), Esc leaves.
+ *  - WASD / arrows move and turn, Shift runs, Space jumps, mouse looks (Pointer Lock), Esc leaves.
+ *  - C pulls the camera back behind the player (third person) or into its eyes again; the wheel
+ *    sets the distance, and walls and tall props push the camera closer.
  *  - V near an agent: the camera moves into the agent's eyes, looking at its monitor
  *    (AgentMonitor draws the live task / tool / log there). V again returns to the player.
  *  - Every switch is a 0.5 s blend: overview ⇄ player eyes is a "dolly zoom" from the
@@ -14,16 +16,16 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { canChatWith } from '../../../shared/chat.ts';
 import { isTypingTarget } from '../../app/hooks.ts';
-import { storeyIndex } from '../../state/floors.ts';
 import { useOfficeStore, type TeleportTarget } from '../../state/store.ts';
-import { ARRIVAL_OUTSIDE, arrivalAt, isOutside, STOREY, surfaceAt } from '../building/plan.ts';
-import { building, setBase } from '../building/runtime.ts';
-import { activeTheme } from '../materials.ts';
+import { cameraFree } from '../building/plan.ts';
+import { building } from '../building/runtime.ts';
+import { FLOOR } from '../layout.ts';
 import { useScene } from '../runtime.ts';
+import { damp } from '../util/random.ts';
 import { agentLook, FALLBACK_EYE, type AgentLook } from './agentAnchor.ts';
-import { applyLook, createPlayer, EYE_HEIGHT, pickNearby, stepPlayer, type MoveInput, type Walkable } from './player.ts';
-import { easeInOut, fp, TRANSITION_S } from './runtime.ts';
-import { getNavGrid } from '../nav/index.ts';
+import { buildingWorld, enterPlayer, playerLevel, settlePlayer, syncStorey, teleportPlayer, walkable } from './place.ts';
+import { applyLook, EYE_HEIGHT, jump, pickNearby, stepPlayer, type MoveInput } from './player.ts';
+import { BOOM, easeInOut, fp, TRANSITION_S } from './runtime.ts';
 
 const FOV_PLAYER = 72;
 const FOV_AGENT = 64;
@@ -45,45 +47,27 @@ const newPose = (): Pose => ({ pos: new THREE.Vector3(), quat: new THREE.Quatern
 /** Set by code that releases the mouse on purpose (e.g. to type in the chat) so the unlock doesn't exit. */
 export const pointerLockGuard = { keepViewOnUnlock: false };
 
-/** The building as the player walks it: offices, stairs and grounds. */
-const buildingWalk: Walkable = {
-  isWalkable: (x, z) => surfaceAt(buildingWorld(), x, z, fp.player.y) !== null,
-  moved: (x, z) => {
-    fp.player.y = surfaceAt(buildingWorld(), x, z, fp.player.y) ?? fp.player.y;
-  },
-};
-const buildingWorld = () => ({ theme: activeTheme(), levels: building.ids.length, office: getNavGrid() });
+/** The rig on screen. A replaced canvas is torn down late: its cleanup must not touch the new one. */
+let owner: symbol | null = null;
 
-/** Storey the player is on (the nearest one while on the stairs). */
-const playerLevel = () => THREE.MathUtils.clamp(Math.round(fp.player.y / STOREY), 0, Math.max(0, building.ids.length - 1));
-
-/** The player's storey becomes the one drawn at world y = 0; the eyes move with it, so nothing jumps. */
-function syncStorey(): void {
-  building.outside = isOutside(fp.player.x, fp.player.z);
-  const level = playerLevel();
-  setBase(level * STOREY);
-  if (building.ids[level] !== undefined) useOfficeStore.getState().visitFloor(building.ids[level], building.outside);
-}
-
-function placePlayer(to: TeleportTarget): void {
-  const at = to === 'outside' ? ARRIVAL_OUTSIDE : arrivalAt(THREE.MathUtils.clamp(to, 0, Math.max(0, building.ids.length - 1)));
-  Object.assign(fp.player, { ...at, pitch: to === 'outside' ? 0.12 : -0.08, speed: 0 });
-  syncStorey();
-}
-
-/** Entering: at the gate from the view of the whole building, else on the floor on screen. */
-function startPosition(): void {
-  const st = useOfficeStore.getState();
-  if (building.on) {
-    const level = storeyIndex(building.ids, st.floor);
-    if (st.wholeBuilding) placePlayer('outside');
-    else if (building.outside || playerLevel() !== level || !buildingWalk.isWalkable(fp.player.x, fp.player.z)) placePlayer(level);
-    else syncStorey();
-  } else if (fp.player.y !== 0 || !getNavGrid().isWalkable(fp.player.x, fp.player.z)) Object.assign(fp.player, createPlayer());
+/** How far behind the head the camera can go along `back`, up to `want`. */
+function boomLength(head: THREE.Vector3, back: THREE.Vector3, want: number): number {
+  const p = fp.player;
+  const world = building.on ? buildingWorld() : null;
+  const STEP = 0.12;
+  for (let d = STEP; d <= want; d += STEP) {
+    const x = head.x + back.x * d;
+    const y = head.y + back.y * d;
+    const z = head.z + back.z * d;
+    // the open office has two walls and no ceiling
+    const free = world ? cameraFree(world, p, x, y + building.base, z) : x > FLOOR.minX + 0.2 && z > FLOOR.minZ + 0.2 && y > 0.2;
+    if (!free) return d - STEP;
+  }
+  return want;
 }
 
 export function FirstPersonRig() {
-  const { crowd } = useScene();
+  const { crowd, building: closed } = useScene();
   const set = useThree((s) => s.set);
   const get = useThree((s) => s.get);
   const gl = useThree((s) => s.gl);
@@ -97,6 +81,8 @@ export function FirstPersonRig() {
   const exitEye = useRef<Pose>(newPose());
   const head = useRef<{ key: string; obj: THREE.Object3D } | null>(null);
   const hiddenHead = useRef<THREE.Object3D | null>(null);
+  /** Space was pressed since the last frame: a quick tap counts, and holding the key does not bounce. */
+  const wantsJump = useRef(false);
   const tmp = useMemo(
     () => ({
       eye: newPose(),
@@ -105,6 +91,7 @@ export function FirstPersonRig() {
       v: new THREE.Vector3(),
       v2: new THREE.Vector3(),
       dir: new THREE.Vector3(),
+      back: new THREE.Vector3(),
       q: new THREE.Quaternion(),
       qi: new THREE.Quaternion(),
       e: new THREE.Euler(0, 0, 0, 'YXZ'),
@@ -112,6 +99,44 @@ export function FirstPersonRig() {
     }),
     [],
   );
+
+  /* ------------------------------ life of the scene -------------------------- */
+  // Switching the building, the theme or the quality replaces the whole canvas. The player stays
+  // where it was (or on the closest free spot), and keeps walking if it was walking.
+  useEffect(() => {
+    const me = Symbol('rig');
+    owner = me;
+    const canvas = gl.domElement;
+    const { building: b, theme, quality } = useOfficeStore.getState().settings;
+    building.on = closed;
+    if (!closed) {
+      building.base = 0;
+      building.outside = false;
+    }
+    fp.phase = 'off';
+    fp.agentKey = null;
+    fp.look = null;
+    const walking = useOfficeStore.getState().viewMode !== 'overview';
+    settlePlayer(walking);
+    if (walking) {
+      if (closed) syncStorey();
+      set({ camera: persp });
+      fp.phase = 'fp';
+    }
+    return () => {
+      if (hiddenHead.current) hiddenHead.current.visible = true;
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      const st = useOfficeStore.getState();
+      const now = st.settings;
+      const replaced = now.building !== b || now.theme !== theme || now.quality !== quality;
+      if (replaced && st.viewMode === 'agentView') st.setView('firstPerson');
+      if (owner !== me) return;
+      owner = null;
+      fp.phase = 'off';
+      fp.agentKey = null;
+      if (!replaced && st.viewMode !== 'overview') st.setView('overview');
+    };
+  }, [closed, gl, persp, set]);
 
   /* ------------------------------ mode changes ------------------------------ */
   useEffect(() => {
@@ -142,9 +167,8 @@ export function FirstPersonRig() {
           persp.quaternion.copy(ortho.quaternion);
           set({ camera: persp });
         }
-        startPosition();
+        enterPlayer();
         fp.phase = 'enter';
-        fp.entered = true;
         fp.t = 0;
       } else if (fp.phase === 'agent' || fp.phase === 'toAgent') {
         snapshot(from.current);
@@ -171,17 +195,24 @@ export function FirstPersonRig() {
   useEffect(() => {
     if (!teleport || teleport.nonce === handledTeleport.current) return;
     handledTeleport.current = teleport.nonce;
-    if (building.on && fp.phase === 'fp') placePlayer(teleport.to);
+    if (building.on && fp.phase === 'fp') teleportPlayer(teleport.to);
   }, [teleport]);
 
   /* ------------------------------ input ------------------------------------- */
   useEffect(() => {
     const canvas = gl.domElement;
+    // Only the end of this canvas's own lock is an "Esc": a canvas that is replaced also loses its lock.
+    let held = false;
+    useOfficeStore.getState().setPointerLocked(document.pointerLockElement === canvas);
     const onLockChange = () => {
       const locked = document.pointerLockElement === canvas;
       const st = useOfficeStore.getState();
       st.setPointerLocked(locked);
-      if (!locked) {
+      if (locked) {
+        held = true;
+        pointerLockGuard.keepViewOnUnlock = false;
+      } else if (held) {
+        held = false;
         keys.current.clear();
         if (pointerLockGuard.keepViewOnUnlock) pointerLockGuard.keepViewOnUnlock = false;
         else if (st.viewMode !== 'overview') st.setView('overview'); // Esc
@@ -202,10 +233,15 @@ export function FirstPersonRig() {
       const st = useOfficeStore.getState();
       if (st.viewMode === 'overview' || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
       keys.current.add(e.code);
+      if (e.code === 'Space' && !e.repeat && fp.phase === 'fp') wantsJump.current = true;
       if (e.code === 'KeyV' && !e.repeat) {
         e.preventDefault();
         if (st.viewMode === 'agentView') st.setView('firstPerson');
         else if (st.nearbyKey) st.setView('agentView', st.nearbyKey);
+      }
+      if (e.code === 'KeyC' && !e.repeat && st.viewMode === 'firstPerson') {
+        e.preventDefault();
+        st.updateSettings({ thirdPerson: !st.settings.thirdPerson });
       }
       if (e.code === 'KeyE' && !e.repeat) {
         const target = st.viewMode === 'agentView' ? st.viewAgentKey : st.nearbyKey;
@@ -231,8 +267,15 @@ export function FirstPersonRig() {
     };
     const onKeyUp = (e: KeyboardEvent) => keys.current.delete(e.code);
     const onBlur = () => keys.current.clear();
+    const onWheel = (e: WheelEvent) => {
+      const st = useOfficeStore.getState();
+      if (st.viewMode !== 'firstPerson' || !st.settings.thirdPerson) return;
+      e.preventDefault();
+      fp.zoom = THREE.MathUtils.clamp(fp.zoom * Math.exp(e.deltaY * 0.001), BOOM.min, BOOM.max);
+    };
     document.addEventListener('pointerlockchange', onLockChange);
     canvas.addEventListener('click', onClick);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
     document.addEventListener('mousemove', onMouseMove);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -240,6 +283,7 @@ export function FirstPersonRig() {
     return () => {
       document.removeEventListener('pointerlockchange', onLockChange);
       canvas.removeEventListener('click', onClick);
+      canvas.removeEventListener('wheel', onWheel);
       document.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
@@ -247,28 +291,21 @@ export function FirstPersonRig() {
     };
   }, [gl]);
 
-  // Leaving the office page while in first person: restore everything.
-  useEffect(
-    () => () => {
-      if (hiddenHead.current) hiddenHead.current.visible = true;
-      if (document.pointerLockElement === gl.domElement) {
-        pointerLockGuard.keepViewOnUnlock = true;
-        document.exitPointerLock();
-      }
-      fp.phase = 'off';
-      fp.agentKey = null;
-      const st = useOfficeStore.getState();
-      if (st.viewMode !== 'overview') st.setView('overview');
-    },
-    [gl],
-  );
-
   /* ------------------------------ helpers ------------------------------------ */
-  const eyePose = (out: Pose) => {
+  /** The player's eyes, or behind and above its shoulder by `fp.boom` meters. */
+  const eyePose = (out: Pose, dt: number) => {
     const p = fp.player;
-    out.pos.set(p.x, p.y - building.base + EYE_HEIGHT, p.z);
+    out.pos.set(p.x, p.y + p.air - building.base + EYE_HEIGHT, p.z);
     tmp.e.set(p.pitch, p.yaw + Math.PI, 0, 'YXZ');
     out.quat.setFromEuler(tmp.e);
+    const third = useOfficeStore.getState().settings.thirdPerson;
+    if (third || fp.boom > 0.01) {
+      const back = tmp.back.set(0, 0.16, 1).normalize().applyQuaternion(out.quat);
+      const room = third ? boomLength(out.pos, back, fp.zoom) : 0;
+      // out of a wall at once, back to the full distance smoothly
+      fp.boom = third && room < fp.boom ? room : damp(fp.boom, room, 9, dt);
+      out.pos.addScaledVector(back, fp.boom);
+    } else fp.boom = 0;
     out.fov = FOV_PLAYER;
     return out;
   };
@@ -371,10 +408,12 @@ export function FirstPersonRig() {
         strafe: (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0),
         run: k.has('ShiftLeft') || k.has('ShiftRight'),
       };
+      if (wantsJump.current) jump(p);
+      wantsJump.current = false;
       const turn = (k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0);
       const tilt = (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0);
       if (turn || tilt) applyLook(p, -turn * TURN_SPEED * dt / 0.0022, -tilt * TURN_SPEED * 0.6 * dt / 0.0022);
-      stepPlayer(p, input, dt, building.on ? buildingWalk : getNavGrid(), bodies);
+      stepPlayer(p, input, dt, walkable(), bodies);
       if (building.on) syncStorey();
       const near = pickNearby(p, bodies);
       st.setNearby(near ? near.key : null);
@@ -382,7 +421,7 @@ export function FirstPersonRig() {
       p.speed = 0;
     }
 
-    const eye = eyePose(tmp.eye);
+    const eye = eyePose(tmp.eye, dt);
     fp.t += dt;
     const k = easeInOut(fp.t / TRANSITION_S);
     const done = fp.t >= TRANSITION_S;

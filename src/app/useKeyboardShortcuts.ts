@@ -3,7 +3,7 @@
  *   [ sidebar · R reset · +/- zoom · Q/E rotate · arrows pan · F first person (enter/leave)
  *   B closed building · Page Up/Down floor of the building
  *   Shift+F fullscreen · Esc close/deselect (or leave first person)
- * While in first person only F, Shift+F, [ and Esc are handled here (WASD/V/E and the
+ * While in first person only F, B, Shift+F, [ and Esc are handled here (WASD/V/E/C, Space and the
  * teleport keys belong to the first-person rig).
  * Ignored while typing in form fields or when a modifier key is held. Arrow keys are left
  * to focused lists, radio groups and scroll areas outside the office canvas.
@@ -96,7 +96,7 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers): void {
       if (isTypingTarget(e.target)) return;
       const st = useOfficeStore.getState();
       const walking = st.viewMode !== 'overview';
-      if (walking && action !== 'sidebar' && action !== 'fullscreen' && action !== 'firstPerson') return;
+      if (walking && action !== 'sidebar' && action !== 'fullscreen' && action !== 'firstPerson' && action !== 'building') return;
       if (ARROW_ACTIONS.has(action) && !arrowKeysPanCamera(e.target)) return;
       if (action === 'floorUp' || action === 'floorDown') {
         // Page Up/Down keep scrolling lists and dialogs

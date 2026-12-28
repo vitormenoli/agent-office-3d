@@ -13,6 +13,8 @@ import { BRAND } from '../materials.ts';
 import { animationsOn, animSpeed, useScene } from '../runtime.ts';
 import { badgeTexture, blobShadowTexture, glyphTexture, ringTexture, type BadgeKind } from '../textures.ts';
 import { angleDelta, approach, clamp } from '../util/random.ts';
+import { grab, wasDrag } from '../fp/grab.ts';
+import { PLAYER_KEY } from '../fp/player.ts';
 import { fp } from '../fp/runtime.ts';
 import { AgentLabel } from './AgentLabel.tsx';
 import { ChatBubble } from './ChatBubble.tsx';
@@ -166,7 +168,7 @@ interface Props {
   agent: AgentSnapshot;
   showLabels: boolean;
   shadows: boolean;
-  /** False for the first-person player avatar: no click / hover selection. */
+  /** False: only scenery, no click, drag or hover. */
   interactive?: boolean;
 }
 
@@ -185,6 +187,7 @@ export const Character = memo(function Character({ sim, agent, showLabels, shado
   const rig = useMemo(
     () => ({
       root: createRef<THREE.Group>(),
+      lift: createRef<THREE.Group>(),
       figure: createRef<THREE.Group>(),
       body: createRef<THREE.Group>(),
       torso: createRef<THREE.Group>(),
@@ -221,6 +224,10 @@ export const Character = memo(function Character({ sim, agent, showLabels, shado
     transparent: false,
     badge: null as BadgeKind | null,
     talk: 0,
+    air: 0,
+    /** Highest point of the current fall, then 1 → 0 while the landing squash plays. */
+    fall: 0,
+    squash: 0,
     p: neutral({} as Pose),
     q: neutral({} as Pose),
   });
@@ -243,14 +250,20 @@ export const Character = memo(function Character({ sim, agent, showLabels, shado
     [key],
   );
 
+  const onDown = (e: ThreeEvent<PointerEvent>) => {
+    if (e.button !== 0 || useOfficeStore.getState().viewMode !== 'overview') return;
+    e.stopPropagation();
+    grab.key = key; // DragLayer takes over once the pointer moves
+  };
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
+    if (key === PLAYER_KEY || wasDrag()) return;
     useOfficeStore.getState().select(key);
   };
   const onOver = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     useOfficeStore.getState().hover(key);
-    document.body.style.cursor = 'pointer';
+    document.body.style.cursor = key === PLAYER_KEY ? 'grab' : 'pointer';
   };
   const onOut = () => {
     const st = useOfficeStore.getState();
@@ -453,6 +466,32 @@ export const Character = memo(function Character({ sim, agent, showLabels, shado
       P.headRx = lerp(P.headRx, -0.08, st.talk);
     }
 
+    // ---- in the air: held by the mouse, falling or jumping ------------------------
+    if (rig.lift.current) rig.lift.current.position.y = s.air;
+    st.air = approach(st.air, s.air > 0.02 ? 1 : 0, delta * 9);
+    if (st.air > 0.001) {
+      const held = s.phase === 'held';
+      const kick = animate ? Math.sin(t * (held ? 11 : 5)) : 0;
+      P.legL = lerp(P.legL, held ? kick * 0.5 : -0.7, st.air);
+      P.legR = lerp(P.legR, held ? -kick * 0.5 : 0.35, st.air);
+      P.armLx = lerp(P.armLx, held ? -0.3 : -0.9, st.air);
+      P.armRx = lerp(P.armRx, held ? -0.3 : 0.6, st.air);
+      P.armLz = lerp(P.armLz, held ? 2.3 + kick * 0.3 : 0.9, st.air);
+      P.armRz = lerp(P.armRz, held ? -2.3 + kick * 0.3 : -0.9, st.air);
+      P.bodyRz = lerp(P.bodyRz, held && animate ? Math.sin(t * 4) * 0.14 : 0, st.air);
+      P.bodyRx = lerp(P.bodyRx, 0, st.air);
+    }
+    if (s.air > 0) st.fall = Math.max(st.fall, s.air);
+    else if (st.fall > 0) {
+      st.squash = animate && st.fall > 0.3 ? 1 : 0;
+      st.fall = 0;
+    }
+    st.squash = approach(st.squash, 0, delta * 5);
+    if (st.squash > 0) {
+      const k = Math.sin(Math.PI * st.squash) * 0.16;
+      figure.scale.set(figure.scale.x * (1 + k * 0.6), figure.scale.y * (1 - k), figure.scale.z * (1 + k * 0.6));
+    }
+
     // ---- apply ----------------------------------------------------------------
     body.position.y = P.bodyY;
     body.rotation.set(P.bodyRx, P.bodyRy, P.bodyRz);
@@ -510,7 +549,7 @@ export const Character = memo(function Character({ sim, agent, showLabels, shado
     }
 
     // ---- shadow + rings ----------------------------------------------------------
-    const jump = Math.max(0, P.bodyY - sit * seatOffset);
+    const jump = Math.max(0, P.bodyY - sit * seatOffset) + s.air * 0.4;
     if (rig.shadow.current) {
       const k = 1 - Math.min(0.6, jump * 1.6);
       rig.shadow.current.scale.set(0.95 * k * baseScale, 0.95 * k * baseScale, 1);
@@ -602,8 +641,9 @@ export const Character = memo(function Character({ sim, agent, showLabels, shado
       <mesh ref={rig.ringSel} geometry={g.ring} material={mats.ringSel} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} visible={false} renderOrder={3} />
 
       {/* invisible hit volume for pointer events */}
-      {interactive && <mesh geometry={g.hit} visible={false} onClick={onClick} onPointerOver={onOver} onPointerOut={onOut} />}
+      {interactive && <mesh geometry={g.hit} visible={false} onPointerDown={onDown} onClick={onClick} onPointerOver={onOver} onPointerOut={onOut} />}
 
+      <group ref={rig.lift}>
       <group ref={rig.figure}>
         <group ref={rig.body}>
           {/* legs */}
@@ -699,6 +739,7 @@ export const Character = memo(function Character({ sim, agent, showLabels, shado
       <Confetti sim={sim} height={1.5 * baseScale} />
       {showLabels && <AgentLabel agent={agent} sim={sim} selected={selected} hovered={hovered} y={2.0 * baseScale + 0.04} />}
       {chatting && <ChatBubble agentKey={key} y={2.0 * baseScale + 0.04} headY={1.05 * baseScale} />}
+      </group>
     </group>
   );
 });

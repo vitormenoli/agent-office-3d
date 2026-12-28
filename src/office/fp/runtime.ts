@@ -25,9 +25,17 @@ export interface FpRuntime {
   lookPitch: number;
   /** Where the viewed agent looks (its monitors or floating panel), updated by the rig each frame. */
   look: AgentLook | null;
-  /** The player entered the office at least once (its avatar then stays where it was left). */
-  entered: boolean;
+  /** Distance of the third-person camera behind the head right now (0: first person). */
+  boom: number;
+  /** Distance the third-person camera goes for (mouse wheel). */
+  zoom: number;
+  /** World the player's position belongs to (null: none yet). */
+  world: 'open' | 'building' | null;
 }
+
+/** Below this distance the camera is inside the player's head. */
+export const BODY_VISIBLE = 0.75;
+export const BOOM = { min: 1.6, max: 7, start: 3.4 } as const;
 
 export const fp: FpRuntime = {
   player: createPlayer(),
@@ -37,12 +45,14 @@ export const fp: FpRuntime = {
   lookYaw: 0,
   lookPitch: 0,
   look: null,
-  entered: false,
+  boom: 0,
+  zoom: BOOM.start,
+  world: null,
 };
 
 /** True when the player's own body should be hidden (camera inside the head). */
 export function playerHidden(): boolean {
-  return fp.phase === 'fp' || (fp.phase === 'off' && !fp.entered);
+  return fp.phase === 'fp' && fp.boom < BODY_VISIBLE;
 }
 
 /** Smooth in-out curve for camera blends. */

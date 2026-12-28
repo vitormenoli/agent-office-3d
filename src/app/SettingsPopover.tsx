@@ -16,6 +16,8 @@ const SHORTCUTS: [string, string][] = [
   ['B', 'app.shortcuts.building'],
   ['PgUp / PgDn', 'app.shortcuts.floors'],
   ['0 – 9', 'app.shortcuts.teleport'],
+  ['C', 'app.shortcuts.camera'],
+  ['Space', 'app.shortcuts.jump'],
   ['V / E', 'app.shortcuts.agent'],
   ['Shift F', 'app.shortcuts.fullscreen'],
   ['Esc', 'app.shortcuts.escape'],
